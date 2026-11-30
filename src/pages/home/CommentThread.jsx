@@ -90,7 +90,7 @@ export default function CommentThread({ comments, commentLikes = [], commentLike
             const likes = likesByCommentId.get(comment.id) || []
             const liked = likes.some(like => like.player_id === player.id)
             return (
-              <div className={`comment ${author ? '' : 'anonymous-comment'}`} key={comment.id}>
+              <div className={`comment ${author ? '' : 'anonymous-comment'}`} key={comment.id} id={`comment-${comment.id}`}>
                 {compact && <span className="comment-mark" aria-hidden="true">↳</span>}
                 {!compact && (author ? (
                   <Avatar player={author} size="xs" />

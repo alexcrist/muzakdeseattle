@@ -659,6 +659,7 @@ export function buildGooseEggs(data, settings) {
         link: entry.link,
         side: entry.side,
         submitters: entry.submitterIds.map(id => playerById.get(id)).filter(Boolean),
+        memberSongIds: entry.member_song_ids || [],
       })
     }
   })
@@ -704,6 +705,7 @@ export function buildSongResults(data, settings) {
         totalPoints: entry.totalPoints,
         voteCount: entry.voteCount,
         submitters: entry.submitterIds.map(id => playerById.get(id)).filter(Boolean),
+        memberSongIds: entry.member_song_ids || [],
       })
     }
   })
@@ -880,7 +882,7 @@ export function buildTasteMatch(data, settings) {
 // Badges from the Players page, with whoever holds them and a sentence on why. Uses the
 // same scored rounds, standings and inputs as the Players page so the two always agree.
 // Standing-of-the-moment badges are left out; badges nobody holds are dropped.
-const RETRO_HIDDEN_BADGES = new Set(['current-leader', 'latest-winner', 'season-one-winner', 'crowd-sourced'])
+const RETRO_HIDDEN_BADGES = new Set(['incognito', 'provocative', 'current-leader', 'latest-winner', 'season-one-winner', 'crowd-sourced'])
 
 const plural = (count, word, many = `${word}s`) => `${count} ${count === 1 ? word : many}`
 const percent = value => `${Math.round(value * 100)}%`
@@ -1086,4 +1088,337 @@ export function buildSpeed(data, settings) {
     lateCount: events.filter(event => event.share > 1).length,
     lastDayShare: events.length ? events.filter(event => event.share > 2 / 3 && event.share <= 1).length / events.length : 0,
   }
+}
+
+// Best comments: ranked by likes, not counting anyone liking their own comment.
+export function buildBestComments(data, settings, limit = 10) {
+  const rounds = seasonRounds(data, settings)
+  const roundById = new Map(rounds.map((round, index) => [round.id, { ...round, number: index + 1 }]))
+  const playerById = new Map(data.players.map(player => [player.id, player]))
+  const songById = new Map(data.songs.map(song => [song.id, song]))
+  const commentById = new Map(data.comments.filter(comment => roundById.has(comment.round_id)).map(comment => [comment.id, comment]))
+  const likersByComment = new Map()
+  const likesReceived = new Map()
+  const likesGiven = new Map()
+  for (const like of data.commentLikes || []) {
+    const comment = commentById.get(like.comment_id)
+    if (!comment || like.player_id === comment.player_id) continue
+    if (!likersByComment.has(comment.id)) likersByComment.set(comment.id, [])
+    likersByComment.get(comment.id).push(like.player_id)
+    likesReceived.set(comment.player_id, (likesReceived.get(comment.player_id) || 0) + 1)
+    likesGiven.set(like.player_id, (likesGiven.get(like.player_id) || 0) + 1)
+  }
+
+  const comments = [...likersByComment.entries()]
+    .map(([id, likerIds]) => {
+      const comment = commentById.get(id)
+      const song = comment.song_id ? songById.get(comment.song_id) : null
+      return {
+        ...comment,
+        author: playerById.get(comment.player_id),
+        round: roundById.get(comment.round_id),
+        song,
+        songSubmitter: song ? playerById.get(song.player_id) : null,
+        likers: likerIds.map(likerId => playerById.get(likerId)).filter(Boolean),
+      }
+    })
+    .filter(comment => comment.author)
+    .sort((a, b) => b.likers.length - a.likers.length || String(a.created_at).localeCompare(String(b.created_at)))
+
+  const commentCounts = new Map()
+  for (const comment of commentById.values()) commentCounts.set(comment.player_id, (commentCounts.get(comment.player_id) || 0) + 1)
+  const top = map => {
+    const [id, count] = [...map.entries()].sort((a, b) => b[1] - a[1])[0] || []
+    return id && playerById.has(id) ? { player: playerById.get(id), count } : null
+  }
+  const mostLikedPerComment = [...likesReceived.entries()]
+    .filter(([id]) => (commentCounts.get(id) || 0) >= 10 && playerById.has(id))
+    .map(([id, count]) => ({ player: playerById.get(id), count, comments: commentCounts.get(id), rate: count / commentCounts.get(id) }))
+    .sort((a, b) => b.rate - a.rate)[0] || null
+
+  return {
+    comments: comments.slice(0, limit),
+    totalComments: commentById.size,
+    totalLikes: [...likesReceived.values()].reduce((sum, count) => sum + count, 0),
+    mostLiked: top(likesReceived),
+    mostGenerous: top(likesGiven),
+    mostLikedPerComment,
+  }
+}
+
+// Unrequited love and win trading, from the vote matrix. Points are compared per round
+// the pair spent in the same pool, so players who rarely shared a side aren't penalised.
+export const LOVE_MIN_SHARED_ROUNDS = 3
+
+export function buildVoteRelationships(data, settings, limit = 8) {
+  const matrix = buildVoteMatrix(data, settings)
+  const { players } = matrix
+  const pairs = []
+  for (let i = 0; i < players.length; i += 1) {
+    for (let j = i + 1; j < players.length; j += 1) {
+      const a = players[i]
+      const b = players[j]
+      const ab = matrix.cell(a.id, b.id)
+      const ba = matrix.cell(b.id, a.id)
+      if (ab.sharedRounds < LOVE_MIN_SHARED_ROUNDS || ba.sharedRounds < LOVE_MIN_SHARED_ROUNDS) continue
+      pairs.push({
+        a,
+        b,
+        ab: { ...ab, rate: ab.points / ab.sharedRounds },
+        ba: { ...ba, rate: ba.points / ba.sharedRounds },
+      })
+    }
+  }
+
+  const unrequited = pairs
+    .map(pair => (pair.ab.rate >= pair.ba.rate
+      ? { from: pair.a, to: pair.b, given: pair.ab, returned: pair.ba }
+      : { from: pair.b, to: pair.a, given: pair.ba, returned: pair.ab }))
+    .map(row => ({ ...row, gap: row.given.rate - row.returned.rate }))
+    .filter(row => row.given.points > 0)
+    .sort((x, y) => y.gap - x.gap || y.given.points - x.given.points)
+    .slice(0, limit)
+
+  // Win trading rewards the weaker direction, so both players have to be pulling their weight.
+  const trading = pairs
+    .map(pair => ({ ...pair, mutual: Math.min(pair.ab.rate, pair.ba.rate) }))
+    .filter(pair => pair.mutual > 0)
+    .sort((x, y) => y.mutual - x.mutual || (y.ab.points + y.ba.points) - (x.ab.points + x.ba.points))
+    .slice(0, limit)
+
+  const leagueRate = (() => {
+    let points = 0
+    let rounds = 0
+    for (const pair of pairs) {
+      points += pair.ab.points + pair.ba.points
+      rounds += pair.ab.sharedRounds + pair.ba.sharedRounds
+    }
+    return rounds ? points / rounds : 0
+  })()
+
+  return { unrequited, trading, leagueRate }
+}
+
+// Does writing a note help? Each song is scored against its own pool: 1.0 is the pool's
+// average song, so split and unsplit rounds compare fairly. Merged duplicates are skipped,
+// since one score would cover several notes.
+export const NOTE_LENGTH_BUCKETS = [
+  { key: 'none', label: 'No note', min: 0, max: 0 },
+  { key: 'short', label: '1–15 words', min: 1, max: 15 },
+  { key: 'medium', label: '16–40 words', min: 16, max: 40 },
+  { key: 'long', label: '41–80 words', min: 41, max: 80 },
+  { key: 'essay', label: '81+ words', min: 81, max: Infinity },
+]
+
+const wordCount = text => {
+  const trimmed = String(text || '').trim()
+  return trimmed ? trimmed.split(/\s+/u).length : 0
+}
+
+export function buildNoteImpact(data, settings) {
+  const results = buildSongResults(data, settings)
+  const songById = new Map(data.songs.map(song => [song.id, song]))
+  const poolTotals = new Map()
+  const poolKey = result => `${result.round.id}|${result.side ?? 'all'}`
+  for (const result of results) {
+    const entry = poolTotals.get(poolKey(result)) || { points: 0, songs: 0 }
+    entry.points += result.totalPoints
+    entry.songs += 1
+    poolTotals.set(poolKey(result), entry)
+  }
+
+  const songs = results
+    .filter(result => result.memberSongIds.length === 1 && result.submitters.length === 1)
+    .map(result => {
+      const pool = poolTotals.get(poolKey(result))
+      const average = pool.points / pool.songs
+      return {
+        ...result,
+        player: result.submitters[0],
+        words: wordCount(songById.get(result.memberSongIds[0])?.submitter_note),
+        relative: average > 0 ? result.totalPoints / average : 1,
+      }
+    })
+
+  const mean = list => (list.length ? list.reduce((sum, song) => sum + song.relative, 0) / list.length : null)
+  const buckets = NOTE_LENGTH_BUCKETS.map(bucket => {
+    const list = songs.filter(song => song.words >= bucket.min && song.words <= bucket.max)
+    return { ...bucket, count: list.length, relative: mean(list) }
+  })
+  const withNote = songs.filter(song => song.words > 0)
+  const withoutNote = songs.filter(song => song.words === 0)
+
+  // Pearson correlation between note length and relative score, among songs with a note.
+  const correlation = (() => {
+    if (withNote.length < 3) return null
+    const xs = withNote.map(song => Math.log(song.words))
+    const ys = withNote.map(song => song.relative)
+    const mx = xs.reduce((a, b) => a + b, 0) / xs.length
+    const my = ys.reduce((a, b) => a + b, 0) / ys.length
+    let sxy = 0
+    let sxx = 0
+    let syy = 0
+    xs.forEach((x, i) => {
+      sxy += (x - mx) * (ys[i] - my)
+      sxx += (x - mx) ** 2
+      syy += (ys[i] - my) ** 2
+    })
+    return sxx && syy ? sxy / Math.sqrt(sxx * syy) : null
+  })()
+
+  return {
+    buckets,
+    withNote: { count: withNote.length, relative: mean(withNote) },
+    withoutNote: { count: withoutNote.length, relative: mean(withoutNote) },
+    correlation,
+    totalSongs: songs.length,
+  }
+}
+
+// Note-writing habits: every song each player submitted, in round order, with its note length.
+export function buildNoteHabits(data, settings) {
+  const rounds = seasonRounds(data, settings)
+  const roundById = new Map(rounds.map((round, index) => [round.id, { ...round, number: index + 1 }]))
+  const playerById = new Map(data.players.map(player => [player.id, player]))
+  const byPlayer = new Map()
+  for (const song of data.songs) {
+    const round = roundById.get(song.round_id)
+    if (!round || !playerById.has(song.player_id)) continue
+    if (!byPlayer.has(song.player_id)) byPlayer.set(song.player_id, [])
+    byPlayer.get(song.player_id).push({ id: song.id, round, title: song.title, words: wordCount(song.submitter_note) })
+  }
+  return [...byPlayer.entries()]
+    .map(([id, songs]) => {
+      songs.sort((a, b) => a.round.number - b.round.number)
+      const written = songs.filter(song => song.words > 0)
+      const total = written.reduce((sum, song) => sum + song.words, 0)
+      return {
+        player: playerById.get(id),
+        songs,
+        withNote: written.length,
+        totalWords: total,
+        averageWords: written.length ? total / written.length : 0,
+        wordsPerSong: songs.length ? total / songs.length : 0,
+        longest: written.reduce((best, song) => (!best || song.words > best.words ? song : best), null),
+      }
+    })
+    .sort((a, b) => b.wordsPerSong - a.wordsPerSong || b.withNote - a.withNote || a.player.name.localeCompare(b.player.name))
+}
+
+// Comments left and comment likes handed out, per player. Liking your own comment doesn't count.
+export function buildCommentActivity(data, settings) {
+  const roundIds = new Set(seasonRounds(data, settings).map(round => round.id))
+  const playerById = new Map(data.players.map(player => [player.id, player]))
+  const comments = data.comments.filter(comment => roundIds.has(comment.round_id))
+  const authorByComment = new Map(comments.map(comment => [comment.id, comment.player_id]))
+  const rows = new Map()
+  const rowFor = id => {
+    if (!rows.has(id)) rows.set(id, { player: playerById.get(id), comments: 0, likesGiven: 0, likesReceived: 0 })
+    return rows.get(id)
+  }
+  for (const comment of comments) rowFor(comment.player_id).comments += 1
+  for (const like of data.commentLikes || []) {
+    const authorId = authorByComment.get(like.comment_id)
+    if (!authorId || authorId === like.player_id) continue
+    rowFor(like.player_id).likesGiven += 1
+    rowFor(authorId).likesReceived += 1
+  }
+  return [...rows.values()]
+    .filter(row => row.player)
+    .sort((a, b) => b.comments - a.comments || b.likesGiven - a.likesGiven || a.player.name.localeCompare(b.player.name))
+}
+
+// Bandwagon vs. contrarian. For each ballot, the voter's pool is ranked by everyone else's
+// points (the voter's own votes are left out, so nobody drags the ranking towards themselves).
+// Each point scores the song's place in that ranking: 1 for the rest of the pool's favourite,
+// 0 for its least favourite, ties averaged. A player's score is the point-weighted average
+// across the season; 0.5 is what spreading points at random would get on average.
+export function buildBandwagon(data, settings) {
+  const rounds = seasonRounds(data, settings)
+  const playerById = new Map(data.players.map(player => [player.id, player]))
+  const isCounted = countedVoteChecker(data)
+  const tallies = new Map()
+  const tally = id => {
+    if (!tallies.has(id)) tallies.set(id, { weighted: 0, points: 0, ballots: 0, topPickWins: 0, topPickBallots: 0, ballotScores: [] })
+    return tallies.get(id)
+  }
+
+  rounds.forEach((round, index) => {
+    const sides = sidesForRound(data.roundGroups, round.id)
+    const groups = data.duplicateGroups.filter(group => group.round_id === round.id)
+    const groupIds = new Set(groups.map(group => group.id))
+    const entries = buildSongEntries({
+      songs: data.songs.filter(song => song.round_id === round.id),
+      votes: [],
+      duplicateGroups: groups,
+      groupSongs: data.groupSongs.filter(row => groupIds.has(row.group_id)),
+      sideByPlayerId: sides.isSplit ? sides.sideByPlayerId : null,
+    })
+    const entryBySongId = new Map()
+    entries.forEach(entry => (entry.member_song_ids || []).forEach(songId => entryBySongId.set(songId, entry)))
+    const poolOf = entry => (entry.side === 0 || entry.side === 1 ? entry.side : 'all')
+
+    // points[entryId][voterId]
+    const points = new Map()
+    for (const vote of data.votes) {
+      if (vote.round_id !== round.id || !isCounted(vote)) continue
+      const entry = entryBySongId.get(vote.song_id)
+      const value = Number(vote.points) || 0
+      if (!entry || value <= 0) continue
+      if (!points.has(entry.id)) points.set(entry.id, new Map())
+      const byVoter = points.get(entry.id)
+      byVoter.set(vote.voter_player_id, (byVoter.get(vote.voter_player_id) || 0) + value)
+    }
+
+    const voterIds = new Set([...points.values()].flatMap(byVoter => [...byVoter.keys()]))
+    for (const voterId of voterIds) {
+      if (!playerById.has(voterId)) continue
+      const ballot = entries
+        .filter(entry => points.get(entry.id)?.get(voterId))
+        .map(entry => ({ entry, points: points.get(entry.id).get(voterId) }))
+      if (ballot.length === 0) continue
+      const pool = poolOf(ballot[0].entry)
+      const eligible = entries.filter(entry => poolOf(entry) === pool && !(entry.submitterIds || []).includes(voterId))
+      if (eligible.length < 2) continue
+      const others = new Map(eligible.map(entry => {
+        let total = 0
+        for (const [id, value] of points.get(entry.id) || []) if (id !== voterId) total += value
+        return [entry.id, total]
+      }))
+      const placeOf = entry => {
+        const score = others.get(entry.id)
+        let below = 0
+        let tied = 0
+        for (const value of others.values()) {
+          if (value < score) below += 1
+          else if (value === score) tied += 1
+        }
+        return (below + (tied - 1) / 2) / (eligible.length - 1)
+      }
+
+      const row = tally(voterId)
+      const spent = ballot.reduce((sum, pick) => sum + pick.points, 0)
+      const ballotScore = ballot.reduce((sum, pick) => sum + pick.points * placeOf(pick.entry), 0) / spent
+      row.weighted += ballotScore * spent
+      row.points += spent
+      row.ballots += 1
+      row.ballotScores.push({ round: { ...round, number: index + 1 }, score: ballotScore })
+
+      // Did their single biggest pick turn out to be the rest of the pool's favourite?
+      const biggest = Math.max(...ballot.map(pick => pick.points))
+      const topPicks = ballot.filter(pick => pick.points === biggest)
+      if (topPicks.length === 1) {
+        const best = Math.max(...others.values())
+        row.topPickBallots += 1
+        if (others.get(topPicks[0].entry.id) === best) row.topPickWins += 1
+      }
+    }
+  })
+
+  const players = [...tallies.entries()]
+    .filter(([, row]) => row.ballots >= 3)
+    .map(([id, row]) => ({ player: playerById.get(id), ...row, score: row.weighted / row.points }))
+    .sort((a, b) => b.score - a.score || a.player.name.localeCompare(b.player.name))
+  const league = players.length ? players.reduce((sum, row) => sum + row.weighted, 0) / players.reduce((sum, row) => sum + row.points, 0) : 0.5
+  return { players, league }
 }

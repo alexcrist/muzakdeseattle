@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useLocation } from 'react-router-dom'
 import SideRoster from '../../components/SideRoster.jsx'
 import { groupLabel } from '../../lib/groups.js'
 import { buildSongEntries, rankEntries } from '../../lib/scoring.js'
@@ -26,9 +27,35 @@ export default function AppreciationView({ round, player, songs, votes, comments
   const defaultSide = playerSide === 0 || playerSide === 1 ? playerSide : 0
   const [activeSide, setActiveSide] = useState(defaultSide)
 
+  // A #comment-<id> link (e.g. from the retro's best comments) opens the side holding that
+  // comment's song, then scrolls to the comment and flashes it.
+  const { hash } = useLocation()
+  const linkedCommentId = hash.startsWith('#comment-') ? hash.slice('#comment-'.length) : null
+  const linkedSide = useMemo(() => {
+    if (!linkedCommentId || !isSplit) return null
+    const songId = comments.find(comment => String(comment.id) === linkedCommentId)?.song_id
+    const entry = songId && entries.find(row => (row.member_song_ids || []).includes(songId))
+    return entry && (entry.side === 0 || entry.side === 1) ? entry.side : null
+  }, [linkedCommentId, isSplit, comments, entries])
+  const scrolledToComment = useRef(null)
+
   useEffect(() => {
-    setActiveSide(defaultSide)
-  }, [round.id, defaultSide])
+    setActiveSide(linkedSide ?? defaultSide)
+  }, [round.id, defaultSide, linkedSide])
+
+  useEffect(() => {
+    if (!linkedCommentId || scrolledToComment.current === linkedCommentId) return
+    if (linkedSide !== null && activeSide !== linkedSide) return
+    const frame = requestAnimationFrame(() => {
+      const element = document.getElementById(`comment-${linkedCommentId}`)
+      if (!element) return
+      scrolledToComment.current = linkedCommentId
+      element.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      element.classList.add('is-linked')
+      setTimeout(() => element.classList.remove('is-linked'), 2600)
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [linkedCommentId, linkedSide, activeSide])
 
   const sideOrder = isSplit ? [defaultSide, 1 - defaultSide] : []
   const activeEntries = isSplit

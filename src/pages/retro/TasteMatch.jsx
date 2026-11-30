@@ -53,10 +53,6 @@ export default function TasteMatch({ data, settings }) {
         ))}
       </ol>
 
-      <p className="muted taste-match-note">
-        Match is how closely two players spread their points over the same songs in rounds they voted in the same pool
-        (at least {TASTE_MIN_SHARED_ROUNDS}), ignoring both players’ own songs.
-      </p>
     </div>
   )
 }

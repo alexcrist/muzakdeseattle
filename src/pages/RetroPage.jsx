@@ -3,10 +3,14 @@ import { useSettings } from '../App.jsx'
 import useRealtimeData from '../hooks/useRealtimeData.js'
 import { EMPTY_RETRO_DATA, fetchRetroData, RETRO_REALTIME_TABLES } from '../lib/data.js'
 import { downloadRetroZip, seasonRounds } from '../lib/retro.js'
-import BallotStyles from './retro/BallotStyles.jsx'
 import Badges from './retro/Badges.jsx'
+import BallotStyles from './retro/BallotStyles.jsx'
+import Bandwagon from './retro/Bandwagon.jsx'
+import BestComments from './retro/BestComments.jsx'
+import CommentActivity from './retro/CommentActivity.jsx'
 import GenderVoting from './retro/GenderVoting.jsx'
 import GooseEggs from './retro/GooseEggs.jsx'
+import NoteImpact from './retro/NoteImpact.jsx'
 import PartnerRemoval from './retro/PartnerRemoval.jsx'
 import TopSongs from './retro/TopSongs.jsx'
 import ScoreRace from './retro/ScoreRace.jsx'
@@ -15,6 +19,7 @@ import SideTogetherness from './retro/SideTogetherness.jsx'
 import Speed from './retro/Speed.jsx'
 import TasteMatch from './retro/TasteMatch.jsx'
 import VoteMatrix from './retro/VoteMatrix.jsx'
+import { UnrequitedLove, WinTrading } from './retro/VoteRelationships.jsx'
 
 export default function RetroPage() {
   const { settings } = useSettings()
@@ -91,6 +96,30 @@ export default function RetroPage() {
 
       <section className="card retro-section">
         <div className="retro-section-heading">
+          <h2>Unrequited love</h2>
+          <p className="muted">Who kept giving points to someone who didn’t give them back.</p>
+        </div>
+        <UnrequitedLove data={data} settings={settings} />
+      </section>
+
+      <section className="card retro-section">
+        <div className="retro-section-heading">
+          <h2>Win trading</h2>
+          <p className="muted">Who kept voting for each other.</p>
+        </div>
+        <WinTrading data={data} settings={settings} />
+      </section>
+
+      <section className="card retro-section">
+        <div className="retro-section-heading">
+          <h2>Mainstream or maverick?</h2>
+          <p className="muted">Ballots were blind, so who still ended up picking what everyone else liked, and who went their own way?</p>
+        </div>
+        <Bandwagon data={data} settings={settings} />
+      </section>
+
+      <section className="card retro-section">
+        <div className="retro-section-heading">
           <h2>How people vote</h2>
           <p className="muted">Spread the points evenly, split them, or go all in on one song?</p>
         </div>
@@ -115,10 +144,34 @@ export default function RetroPage() {
 
       <section className="card retro-section">
         <div className="retro-section-heading">
+          <h2>Does writing a note help?</h2>
+          <p className="muted">Who writes song descriptions, how long they run, and how songs with and without one scored.</p>
+        </div>
+        <NoteImpact data={data} settings={settings} />
+      </section>
+
+      <section className="card retro-section">
+        <div className="retro-section-heading">
           <h2>On time or last minute?</h2>
           <p className="muted">How far into each window everyone handed in their song and their ballot. Each dot is a round; the outlined bar is their usual.</p>
         </div>
         <Speed data={data} settings={settings} />
+      </section>
+
+      <section className="card retro-section">
+        <div className="retro-section-heading">
+          <h2>Best comments</h2>
+          <p className="muted">The most-liked comments of the season.</p>
+        </div>
+        <BestComments data={data} settings={settings} />
+      </section>
+
+      <section className="card retro-section">
+        <div className="retro-section-heading">
+          <h2>Chatterboxes and cheerleaders</h2>
+          <p className="muted">How many comments everyone left, and how many likes they handed out.</p>
+        </div>
+        <CommentActivity data={data} settings={settings} />
       </section>
 
       <section className="card retro-section">
