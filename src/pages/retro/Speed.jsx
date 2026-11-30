@@ -1,22 +1,61 @@
 import { useMemo } from 'react'
 import { buildSpeed, formatPacificMoment, SPEED_WINDOW_DAYS } from '../../lib/retro.js'
 
-// The track runs from the window opening to a quarter-window past the deadline.
+// Each track runs from its window opening to a quarter-window past the deadline.
 const TRACK_END = 1.25
 const left = share => `${(Math.min(TRACK_END, Math.max(0, share)) / TRACK_END) * 100}%`
 
-function intoWindow(share) {
+const WINDOWS = {
+  submission: { label: 'Song', days: ['Mon', 'Tue', 'Wed'], list: 'submissions', median: 'submitMedian' },
+  ballot: { label: 'Ballot', days: ['Thu', 'Fri', 'Sat'], list: 'ballots', median: 'ballotMedian' },
+}
+
+// A share of the window as a Pacific day and hour, e.g. "Tue 4pm".
+function clock(share, type) {
   if (share === null) return '—'
   if (share > 1) return 'late'
-  const hours = Math.round(share * SPEED_WINDOW_DAYS * 24)
-  if (hours < 24) return `${hours}h in`
-  const days = Math.floor(hours / 24)
-  const rest = hours % 24
-  return rest ? `${days}d ${rest}h in` : `${days}d in`
+  const hours = Math.min(SPEED_WINDOW_DAYS * 24 - 1, Math.floor(share * SPEED_WINDOW_DAYS * 24))
+  const hour = hours % 24
+  const label = hour === 0 ? '12am' : hour < 12 ? `${hour}am` : hour === 12 ? '12pm' : `${hour - 12}pm`
+  return `${WINDOWS[type].days[Math.floor(hours / 24)]} ${label}`
 }
 
 function describe(event) {
   return `${event.player.name} (R${event.round.number} ${event.round.theme}, ${formatPacificMoment(new Date(event.time))})`
+}
+
+function Track({ row, type }) {
+  const { list, median, label } = WINDOWS[type]
+  const usual = row[median]
+  return (
+    <div className={`speed-track is-${type}`} aria-label={`${label}: usually ${clock(usual, type)}`}>
+      {row[list].map(event => (
+        <i
+          key={event.id}
+          className="speed-dot"
+          style={{ left: left(event.share) }}
+          title={`${label}, R${event.round.number} ${event.round.theme}: ${formatPacificMoment(new Date(event.time))}`}
+        />
+      ))}
+      {usual !== null && <i className="speed-median" style={{ left: left(usual) }} />}
+    </div>
+  )
+}
+
+function AxisBlock({ type }) {
+  const { label, days } = WINDOWS[type]
+  return (
+    <div className="speed-axis-block">
+      <span className="speed-axis-title">
+        <i className={`speed-swatch is-${type}`} />
+        {label} · {days[0]}–{days[days.length - 1]}
+      </span>
+      <div className="speed-axis-labels">
+        {days.map(day => <span key={day}>{day}</span>)}
+        <span className="speed-axis-late">Late</span>
+      </div>
+    </div>
+  )
 }
 
 export default function Speed({ data, settings }) {
@@ -33,71 +72,47 @@ export default function Speed({ data, settings }) {
     <div className="speed">
       <ul className="gender-takeaways">
         <li>
-          The typical song was in {intoWindow(model.medianSubmit)} to the Monday–Wednesday window, and the typical ballot{' '}
-          {intoWindow(model.medianBallot)} to Thursday–Saturday. {Math.round(model.lastDayShare * 100)}% of everything
-          landed on the final day.
+          The typical song was in by <strong>{clock(model.medianSubmit, 'submission')}</strong> and the typical ballot by{' '}
+          <strong>{clock(model.medianBallot, 'ballot')}</strong>. {Math.round(model.lastDayShare * 100)}% of everything
+          came in on the final day.
         </li>
         <li>
-          Earliest to do their duty: <strong>{earliest.player.name}</strong>, usually {intoWindow(earliest.pace)}. Latest:{' '}
-          <strong>{latest.player.name}</strong>, usually {intoWindow(latest.pace)}.
+          Most on top of it: <strong>{earliest.player.name}</strong>. Most last-minute:{' '}
+          <strong>{latest.player.name}</strong>.
         </li>
         {mostLate?.lateCount > 0 && (
           <li>
-            {model.lateCount} {model.lateCount === 1 ? 'thing was' : 'things were'} handed in after the deadline;{' '}
-            <strong>{mostLate.player.name}</strong> accounts for {mostLate.lateCount}.
+            {model.lateCount} {model.lateCount === 1 ? 'song or ballot' : 'songs and ballots'} came in after the
+            deadline, {mostLate.lateCount} of them from <strong>{mostLate.player.name}</strong>.
           </li>
         )}
         {model.earliestSubmission && model.earliestBallot && (
           <li>
-            Fastest song: {describe(model.earliestSubmission)}. Fastest ballot: {describe(model.earliestBallot)}.
+            Quickest song: {describe(model.earliestSubmission)}. Quickest ballot: {describe(model.earliestBallot)}.
           </li>
         )}
       </ul>
 
-      <div className="gender-legend" aria-hidden="true">
-        <span><i className="speed-swatch is-submission" />Song</span>
-        <span><i className="speed-swatch is-ballot" />Ballot</span>
-        <span><i className="speed-swatch is-median" />Their usual</span>
-      </div>
-
       <div className="speed-grid">
         <div className="speed-row speed-axis" aria-hidden="true">
           <span />
-          <div className="speed-axis-labels">
-            {Array.from({ length: SPEED_WINDOW_DAYS }, (_, day) => <span key={day}>Day {day + 1}</span>)}
-            <span className="speed-axis-late">Late</span>
-          </div>
-          <span className="speed-axis-head">Usually in</span>
+          <AxisBlock type="submission" />
+          <AxisBlock type="ballot" />
         </div>
         {players.map(row => (
           <div key={row.player.id} className="speed-row">
-            <span className="speed-name">{row.player.name}</span>
-            <div className="speed-track">
-              {[...row.submissions, ...row.ballots].map(event => (
-                <i
-                  key={event.id}
-                  className={`speed-dot is-${event.type}`}
-                  style={{ left: left(event.share) }}
-                  title={`${event.type === 'submission' ? 'Song' : 'Ballot'}: R${event.round.number} ${event.round.theme}, ${formatPacificMoment(new Date(event.time))}`}
-                />
-              ))}
-              {row.submitMedian !== null && <i className="speed-median is-submission" style={{ left: left(row.submitMedian) }} />}
-              {row.ballotMedian !== null && <i className="speed-median is-ballot" style={{ left: left(row.ballotMedian) }} />}
-            </div>
-            <span className="speed-usual muted">
-              Song {intoWindow(row.submitMedian)}
-              <br />
-              Ballot {intoWindow(row.ballotMedian)}
-              {row.lateCount > 0 && <><br />{row.lateCount} late</>}
+            <span className="speed-who">
+              <span className="speed-name">{row.player.name}</span>
+              <span className="speed-usual muted">
+                Usually {clock(row.submitMedian, 'submission')} / {clock(row.ballotMedian, 'ballot')}
+              </span>
+              {row.lateCount > 0 && <span className="speed-usual is-late">{row.lateCount} late</span>}
             </span>
+            <Track row={row} type="submission" />
+            <Track row={row} type="ballot" />
           </div>
         ))}
       </div>
-      <p className="muted taste-match-note">
-        Songs are measured against Monday–Wednesday and ballots against Thursday–Saturday, so both run from the window
-        opening to its midnight deadline. Each dot is one round; hover for the date. A ballot counts once all its points
-        are spent. Players are ordered by how far into the window they usually finish.
-      </p>
     </div>
   )
 }

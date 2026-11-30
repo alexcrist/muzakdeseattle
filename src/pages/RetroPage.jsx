@@ -115,16 +115,8 @@ export default function RetroPage() {
 
       <section className="card retro-section">
         <div className="retro-section-heading">
-          <h2>Goose eggs</h2>
-          <p className="muted">Every song that finished its round on zero points.</p>
-        </div>
-        <GooseEggs data={data} settings={settings} />
-      </section>
-
-      <section className="card retro-section">
-        <div className="retro-section-heading">
-          <h2>Early birds and night owls</h2>
-          <p className="muted">When everyone got their song and their ballot in.</p>
+          <h2>On time or last minute?</h2>
+          <p className="muted">How far into each window everyone handed in their song and their ballot. Each dot is a round; the outlined bar is their usual.</p>
         </div>
         <Speed data={data} settings={settings} />
       </section>
@@ -135,6 +127,14 @@ export default function RetroPage() {
           <p className="muted">Every badge in the game, and who ended the season holding it.</p>
         </div>
         <Badges data={data} settings={settings} />
+      </section>
+
+      <section className="card retro-section">
+        <div className="retro-section-heading">
+          <h2>Goose eggs</h2>
+          <p className="muted">Every song that finished its round on zero points.</p>
+        </div>
+        <GooseEggs data={data} settings={settings} />
       </section>
 
       <section className="card retro-section">
