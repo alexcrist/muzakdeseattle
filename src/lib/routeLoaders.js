@@ -5,11 +5,13 @@ export const loadPlayerListPage = () => import('../pages/PlayerListPage.jsx')
 export const loadPlayerPage = () => import('../pages/PlayerPage.jsx')
 export const loadPastSongsPage = () => import('../pages/PastSongsPage.jsx')
 export const loadAdminPage = () => import('../pages/SettingsPage.jsx')
+export const loadRetroPage = () => import('../pages/RetroPage.jsx')
 
 const loadersByPath = {
   '/rounds': loadRoundsPage,
   '/players': loadPlayerListPage,
   '/songs': loadPastSongsPage,
+  '/szn-2-retro': loadRetroPage,
   '/admin': loadAdminPage,
 }
 

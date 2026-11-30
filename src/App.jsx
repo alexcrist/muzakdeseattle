@@ -9,6 +9,7 @@ import {
   loadPastSongsPage,
   loadPlayerListPage,
   loadPlayerPage,
+  loadRetroPage,
   loadRoundsPage,
 } from './lib/routeLoaders.js'
 import { isSupabaseConfigured, supabase } from './lib/supabase.js'
@@ -23,6 +24,7 @@ const PastSongsPage = lazy(loadPastSongsPage)
 const PlayerPage = lazy(loadPlayerPage)
 const PlayerListPage = lazy(loadPlayerListPage)
 const RoundsPage = lazy(loadRoundsPage)
+const RetroPage = lazy(loadRetroPage)
 
 export const PlayerContext = createContext(null)
 export const SettingsContext = createContext(null)
@@ -198,6 +200,8 @@ export default function App() {
               <Route path="/players" element={<PlayerListPage />} />
               <Route path="/players/:playerId" element={<PlayerPage />} />
               <Route path="/songs" element={<PastSongsPage />} />
+              <Route path="/szn-2-retro" element={<RetroPage />} />
+              <Route path="/retro" element={<Navigate to="/szn-2-retro" replace />} />
               <Route path="/admin" element={<AdminPage />} />
               <Route path="/queue" element={<Navigate to="/rounds" replace />} />
               <Route path="/leaderboard" element={<Navigate to="/players" replace />} />

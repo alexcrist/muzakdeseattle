@@ -1,0 +1,122 @@
+import { useMemo } from 'react'
+import { useSettings } from '../App.jsx'
+import useRealtimeData from '../hooks/useRealtimeData.js'
+import { EMPTY_RETRO_DATA, fetchRetroData, RETRO_REALTIME_TABLES } from '../lib/data.js'
+import { downloadRetroZip, seasonRounds } from '../lib/retro.js'
+import BallotStyles from './retro/BallotStyles.jsx'
+import GenderVoting from './retro/GenderVoting.jsx'
+import GooseEggs from './retro/GooseEggs.jsx'
+import PartnerRemoval from './retro/PartnerRemoval.jsx'
+import TopSongs from './retro/TopSongs.jsx'
+import ScoreRace from './retro/ScoreRace.jsx'
+import SeasonPlaylists from './retro/SeasonPlaylists.jsx'
+import SideTogetherness from './retro/SideTogetherness.jsx'
+import VoteMatrix from './retro/VoteMatrix.jsx'
+
+export default function RetroPage() {
+  const { settings } = useSettings()
+  const { data, loading } = useRealtimeData({
+    cacheKey: 'retro-season-2',
+    channelName: 'retro-season-2',
+    fetcher: fetchRetroData,
+    initialData: EMPTY_RETRO_DATA,
+    tables: RETRO_REALTIME_TABLES,
+  })
+  const roundCount = useMemo(() => seasonRounds(data, settings).length, [data, settings])
+
+  if (loading) {
+    return (
+      <main className="page">
+        <p className="muted">Loading the season...</p>
+      </main>
+    )
+  }
+
+  return (
+    <main className="page retro-page">
+      <section className="page-header">
+        <div>
+          <h1>Season 2 retrospective</h1>
+          <p>
+            {roundCount} rounds, {data.songs.length} songs, {data.votes.length} votes, {data.comments.length} comments.
+          </p>
+        </div>
+        <button type="button" className="btn btn-primary" onClick={() => downloadRetroZip(data, settings)}>
+          Download all data (CSV)
+        </button>
+      </section>
+
+      <section className="card retro-section">
+        <div className="retro-section-heading">
+          <h2>Listen back</h2>
+          <p className="muted">The whole season in one playlist.</p>
+        </div>
+        <SeasonPlaylists />
+      </section>
+
+      <section className="card retro-section">
+        <div className="retro-section-heading">
+          <h2>The season race</h2>
+          <p className="muted">Everyone’s running total, round by round.</p>
+        </div>
+        <ScoreRace data={data} settings={settings} />
+      </section>
+
+      <section className="card retro-section">
+        <div className="retro-section-heading">
+          <h2>Who shared a side</h2>
+          <p className="muted">How many rounds each pair spent on the same side of the split.</p>
+        </div>
+        <SideTogetherness data={data} settings={settings} />
+      </section>
+
+      <section className="card retro-section">
+        <div className="retro-section-heading">
+          <h2>Who voted for who</h2>
+          <p className="muted">Every point every player handed out, across the whole season.</p>
+        </div>
+        <VoteMatrix data={data} settings={settings} />
+      </section>
+
+      <section className="card retro-section">
+        <div className="retro-section-heading">
+          <h2>How people vote</h2>
+          <p className="muted">Spread the points evenly, split them, or go all in on one song?</p>
+        </div>
+        <BallotStyles data={data} settings={settings} />
+      </section>
+
+      <section className="card retro-section">
+        <div className="retro-section-heading">
+          <h2>Boys vs. girls</h2>
+          <p className="muted">Did boys vote for boys and girls for girls?</p>
+        </div>
+        <GenderVoting data={data} settings={settings} />
+      </section>
+
+      <section className="card retro-section">
+        <div className="retro-section-heading">
+          <h2>What if your partner sat out?</h2>
+          <p className="muted">Where each half of a couple would have finished without their partner’s votes.</p>
+        </div>
+        <PartnerRemoval data={data} settings={settings} />
+      </section>
+
+      <section className="card retro-section">
+        <div className="retro-section-heading">
+          <h2>Goose eggs</h2>
+          <p className="muted">Every song that finished its round on zero points.</p>
+        </div>
+        <GooseEggs data={data} settings={settings} />
+      </section>
+
+      <section className="card retro-section">
+        <div className="retro-section-heading">
+          <h2>Top songs</h2>
+          <p className="muted">The season’s biggest scorers.</p>
+        </div>
+        <TopSongs data={data} settings={settings} />
+      </section>
+    </main>
+  )
+}

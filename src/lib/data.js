@@ -422,3 +422,51 @@ export async function fetchAdminData(settings) {
     roundGroups: roundGroups || [],
   }
 }
+
+// The retrospective reads the whole season, so page past PostgREST's row cap
+// rather than trusting every table to stay under it.
+const RETRO_PAGE_SIZE = 1000
+
+async function fetchAllRows(table, fields, orderBy) {
+  const rows = []
+  for (let from = 0; ; from += RETRO_PAGE_SIZE) {
+    const { data, error } = await supabase
+      .from(table)
+      .select(fields)
+      .order(orderBy)
+      .range(from, from + RETRO_PAGE_SIZE - 1)
+    if (error) throw error
+    rows.push(...(data || []))
+    if (!data || data.length < RETRO_PAGE_SIZE) return rows
+  }
+}
+
+export const RETRO_REALTIME_TABLES = ['players', 'rounds', 'songs', 'votes', 'comments', 'comment_likes', 'duplicate_groups', 'duplicate_group_songs', 'round_groups']
+
+export async function fetchRetroData() {
+  const [players, rounds, songs, votes, comments, commentLikes, duplicateGroups, groupSongs, roundGroups] = await Promise.all([
+    fetchAllRows('players', PLAYER_FIELDS, 'name'),
+    fetchAllRows('rounds', ROUND_FIELDS, 'queue_position'),
+    fetchAllRows('songs', SONG_FIELDS, 'created_at'),
+    fetchAllRows('votes', VOTE_FIELDS, 'created_at'),
+    fetchAllRows('comments', COMMENT_FIELDS, 'created_at'),
+    fetchAllRows('comment_likes', `${COMMENT_LIKE_FIELDS}, created_at`, 'created_at'),
+    fetchAllRows('duplicate_groups', DUPLICATE_GROUP_FIELDS, 'created_at'),
+    fetchAllRows('duplicate_group_songs', GROUP_SONG_FIELDS, 'id'),
+    fetchAllRows('round_groups', ROUND_GROUP_FIELDS, 'id'),
+  ])
+
+  return { players, rounds, songs, votes, comments, commentLikes, duplicateGroups, groupSongs, roundGroups }
+}
+
+export const EMPTY_RETRO_DATA = {
+  players: [],
+  rounds: [],
+  songs: [],
+  votes: [],
+  comments: [],
+  commentLikes: [],
+  duplicateGroups: [],
+  groupSongs: [],
+  roundGroups: [],
+}
