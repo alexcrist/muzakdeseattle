@@ -105,12 +105,6 @@ export default function BallotStyles({ data, settings }) {
           </ol>
         </div>
       )}
-
-      <p className="vote-matrix-note muted">
-        Only complete ballots count: ones that spent all {budget} points, not counting votes on your own song.
-        {league.incomplete > 0 && ` ${league.incomplete} partial ${league.incomplete === 1 ? 'ballot was' : 'ballots were'} left out, as were rounds people skipped.`}
-        {' '}Players are sorted from most concentrated to most spread out. Numbers in the bars are ballot counts.
-      </p>
     </div>
   )
 }

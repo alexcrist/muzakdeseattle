@@ -51,11 +51,6 @@ export default function GooseEggs({ data, settings }) {
           </li>
         ))}
       </ol>
-
-      <p className="vote-matrix-note muted">
-        Zero after the standings rules: self-votes don’t count, and merged duplicates get courtesy points, so they
-        can never land here.
-      </p>
     </div>
   )
 }

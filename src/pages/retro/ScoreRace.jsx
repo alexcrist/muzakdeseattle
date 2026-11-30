@@ -273,13 +273,6 @@ export default function ScoreRace({ data, settings }) {
           </div>
         )}
       </div>
-
-      <p className="vote-matrix-note muted">
-        Running totals use the same scoring as the Players standings, duplicates and courtesy points included.
-        Rank breaks ties on points with running fair score, same as the final standings, so no two players share a place.
-        Grey lines are everyone else.
-        {inProgressFrom >= 0 && ' The shaded final stretch is still open for votes, so it can still move.'}
-      </p>
     </div>
   )
 }

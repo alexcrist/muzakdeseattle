@@ -6,7 +6,7 @@ import {
   buildTopSongsByPlayer,
 } from "./scoring.js";
 
-const AWARDS = {
+export const AWARDS = {
   incognito: {
     key: "incognito",
     label: "Incognito",
@@ -304,6 +304,8 @@ function buildPaceRows({
     .filter((row) => row.submissionCount >= 2 && row.votingCount >= 2)
     .map((row) => ({
       id: row.id,
+      submissionCount: row.submissionCount,
+      votingCount: row.votingCount,
       pace:
         (row.submissionTotal / row.submissionCount +
           row.votingTotal / row.votingCount) /
@@ -385,10 +387,17 @@ export function buildPlayerAwards({
   leaderboard = [],
   fairScores = {},
   latestScoredRoundId = null,
+  // Optional: filled with { [awardKey]: { [playerId]: stats } } explaining each award.
+  details = null,
 }) {
   const awardsByPlayerId = Object.fromEntries(
     players.map((player) => [player.id, []]),
   );
+  const explain = (award, rows) => {
+    if (!details) return;
+    if (!details[award.key]) details[award.key] = {};
+    for (const row of rows) details[award.key][row.id] = row;
+  };
   const scoredSongs = songs.filter((song) => scoredRoundIds.has(song.round_id));
   const descriptionStats = Object.fromEntries(
     players.map((player) => [
@@ -433,6 +442,7 @@ export function buildPlayerAwards({
       idsAtStandingExtreme(undergroundCandidates, fairScores, "min"),
       AWARDS.underground,
     );
+    explain(AWARDS.underground, undergroundCandidates);
   }
   addAward(
     awardsByPlayerId,
@@ -466,6 +476,7 @@ export function buildPlayerAwards({
       idsAtExtreme(bestSongCandidates, (row) => Number(row.totalPoints) || 0),
       AWARDS.bestSong,
     );
+    explain(AWARDS.bestSong, bestSongCandidates);
   }
   const submissionRanges = Object.entries(
     buildSubmissionRangesByPlayer({
@@ -489,6 +500,8 @@ export function buildPlayerAwards({
     idsAtExtreme(submissionRanges, (row) => row.range, "min"),
     AWARDS.consistencyQueen,
   );
+  explain(AWARDS.highsAndLows, submissionRanges);
+  explain(AWARDS.consistencyQueen, submissionRanges);
 
   for (const song of scoredSongs) {
     if (!descriptionStats[song.player_id]) {
@@ -510,6 +523,7 @@ export function buildPlayerAwards({
     idsAtExtreme(writers, (row) => row.words),
     AWARDS.novelist,
   );
+  explain(AWARDS.novelist, writers);
 
   const commentCounts = {};
   for (const comment of comments) {
@@ -528,6 +542,8 @@ export function buildPlayerAwards({
     .filter((row) => row.words === 0)
     .map((row) => row.id);
   addAward(awardsByPlayerId, minimalists, AWARDS.minimalist);
+  explain(AWARDS.lurker, submitters);
+  explain(AWARDS.minimalist, submitters);
 
   const commenters = Object.entries(commentCounts).map(([id, count]) => ({
     id,
@@ -538,6 +554,7 @@ export function buildPlayerAwards({
     idsAtExtreme(commenters, (row) => row.count),
     AWARDS.communityPillar,
   );
+  explain(AWARDS.communityPillar, commenters);
 
   const commenterIdsBySubmitter = Object.fromEntries(
     players.map((player) => [player.id, new Set()]),
@@ -589,6 +606,7 @@ export function buildPlayerAwards({
     idsAtExtreme(provocativePlayers, (row) => row.commenterCount),
     AWARDS.provocative,
   );
+  explain(AWARDS.provocative, provocativePlayers);
 
   const audienceScores = buildAudienceScores({
     songs,
@@ -611,6 +629,7 @@ export function buildPlayerAwards({
     idsAtExtreme(cultFollowingRows, (row) => row.cultFollowingScore),
     AWARDS.cultFollowing,
   );
+  explain(AWARDS.cultFollowing, cultFollowingRows);
 
   const maximumFanCount = Math.max(
     0,
@@ -667,6 +686,8 @@ export function buildPlayerAwards({
       idsAtExtreme(experiencedListeners, (row) => row.uniquenessScore),
       AWARDS.deepCut,
     );
+    explain(AWARDS.goldenEar, experiencedListeners);
+    explain(AWARDS.deepCut, experiencedListeners);
   }
 
   const paceRows = buildPaceRows({
@@ -692,6 +713,8 @@ export function buildPlayerAwards({
       idsAtExtreme(paceRows, (row) => row.pace),
       AWARDS.slowest,
     );
+    explain(AWARDS.fastest, paceRows);
+    explain(AWARDS.slowest, paceRows);
   }
 
   for (const awards of Object.values(awardsByPlayerId)) {

@@ -1,6 +1,7 @@
 import { groupLabel, sidesForRound } from './groups.js'
 import { buildFairScores, buildLeaderboard, buildSongEntries, groupMembership, rankEntries } from './scoring.js'
-import { getRoundWeekStart, getScoredRoundIds, sortedRounds } from './schedule.js'
+import { addDays, getRoundWeekStart, getScoredRoundIds, pacificDateTimeToUtc, sortedRounds } from './schedule.js'
+import { AWARDS, buildPlayerAwards } from './playerAwards.js'
 import { createZip } from './zip.js'
 
 // Season rounds are the queued rounds that actually collected songs.
@@ -781,4 +782,308 @@ export function buildBallotStyles(data, settings) {
 
   allInBallots.sort((a, b) => a.round.number - b.round.number)
   return { league, players, budget, allInBallots }
+}
+
+// Taste match: how alike two players' ballots were. For every round where both voted
+// in the same pool, each player's ballot becomes a vector of points over the songs
+// neither of them submitted (duplicates count as one song). The season score is the
+// cosine similarity of those vectors joined end to end: 100% means they always put
+// their points on the same songs in the same proportions, 0% means they never overlapped.
+export const TASTE_MIN_SHARED_ROUNDS = 3
+
+export function buildTasteMatch(data, settings) {
+  const rounds = seasonRounds(data, settings)
+  const roundIds = new Set(rounds.map(round => round.id))
+  const songById = new Map(data.songs.map(song => [song.id, song]))
+  const { songToGroup, groupToSongs } = groupMembership(data.groupSongs)
+  const songKey = songId => songToGroup[songId] || songId
+  const submittersOf = key => (groupToSongs[key] || [key]).map(id => songById.get(id)?.player_id)
+  const isCounted = countedVoteChecker(data)
+
+  // round -> voter -> songKey -> points
+  const ballots = new Map()
+  for (const vote of data.votes) {
+    if (!roundIds.has(vote.round_id) || !isCounted(vote)) continue
+    const points = Number(vote.points) || 0
+    if (!points) continue
+    if (!ballots.has(vote.round_id)) ballots.set(vote.round_id, new Map())
+    const round = ballots.get(vote.round_id)
+    if (!round.has(vote.voter_player_id)) round.set(vote.voter_player_id, new Map())
+    const ballot = round.get(vote.voter_player_id)
+    const key = songKey(vote.song_id)
+    ballot.set(key, (ballot.get(key) || 0) + points)
+  }
+
+  const pairKey = (a, b) => (a < b ? `${a}:${b}` : `${b}:${a}`)
+  const stats = new Map()
+  for (const round of rounds) {
+    const roundBallots = ballots.get(round.id)
+    if (!roundBallots) continue
+    const sides = sidesForRound(data.roundGroups, round.id)
+    const voterIds = [...roundBallots.keys()]
+    for (let i = 0; i < voterIds.length; i += 1) {
+      for (let j = i + 1; j < voterIds.length; j += 1) {
+        const a = voterIds[i]
+        const b = voterIds[j]
+        if (sides.isSplit && sides.sideByPlayerId[a] !== sides.sideByPlayerId[b]) continue
+        const ballotA = roundBallots.get(a)
+        const ballotB = roundBallots.get(b)
+        const key = pairKey(a, b)
+        if (!stats.has(key)) stats.set(key, { dot: 0, normA: 0, normB: 0, rounds: 0, sharedPicks: 0 })
+        const entry = stats.get(key)
+        const songKeys = new Set([...ballotA.keys(), ...ballotB.keys()])
+        let counted = false
+        for (const song of songKeys) {
+          const submitters = submittersOf(song)
+          if (submitters.includes(a) || submitters.includes(b)) continue
+          const x = ballotA.get(song) || 0
+          const y = ballotB.get(song) || 0
+          entry.dot += x * y
+          entry.normA += x * x
+          entry.normB += y * y
+          if (x && y) entry.sharedPicks += 1
+          counted = true
+        }
+        if (counted) entry.rounds += 1
+      }
+    }
+  }
+
+  const playerById = new Map(data.players.map(player => [player.id, player]))
+  const pairs = []
+  for (const [key, entry] of stats) {
+    const [a, b] = key.split(':')
+    if (!playerById.has(a) || !playerById.has(b) || entry.rounds < TASTE_MIN_SHARED_ROUNDS) continue
+    const denominator = Math.sqrt(entry.normA * entry.normB)
+    pairs.push({
+      a: playerById.get(a),
+      b: playerById.get(b),
+      match: denominator ? entry.dot / denominator : 0,
+      rounds: entry.rounds,
+      sharedPicks: entry.sharedPicks,
+    })
+  }
+  pairs.sort((x, y) => y.match - x.match || y.rounds - x.rounds)
+
+  const best = new Map()
+  for (const pair of pairs) {
+    for (const [self, other] of [[pair.a, pair.b], [pair.b, pair.a]]) {
+      if (!best.has(self.id)) best.set(self.id, { player: self, match: other, score: pair.match, rounds: pair.rounds, sharedPicks: pair.sharedPicks })
+    }
+  }
+  const players = [...best.values()].sort((x, y) => y.score - x.score || x.player.name.localeCompare(y.player.name))
+  const mean = pairs.length ? pairs.reduce((sum, pair) => sum + pair.match, 0) / pairs.length : 0
+
+  return { pairs, players, mean, roundCount: rounds.length }
+}
+
+// Badges from the Players page, with whoever holds them and a sentence on why. Uses the
+// same scored rounds, standings and inputs as the Players page so the two always agree.
+// Standing-of-the-moment badges are left out; badges nobody holds are dropped.
+const RETRO_HIDDEN_BADGES = new Set(['current-leader', 'latest-winner', 'season-one-winner', 'crowd-sourced'])
+
+const plural = (count, word, many = `${word}s`) => `${count} ${count === 1 ? word : many}`
+const percent = value => `${Math.round(value * 100)}%`
+
+function badgeReason(key, stats, nameOf) {
+  if (!stats && key !== 'incognito' && key !== 'deep-in-thought') return ''
+  switch (key) {
+    case 'incognito':
+      return 'Never swapped out the default profile picture.'
+    case 'deep-in-thought':
+      return 'Never put forward a round theme.'
+    case 'lurker':
+      return `Submitted ${plural(stats.submissions, 'song')} without leaving a single comment.`
+    case 'best-song':
+      return `“${stats.title}” by ${stats.artist} scored ${plural(stats.totalPoints, 'point')}, the most of any song.`
+    case 'highs-and-lows':
+    case 'consistency-queen':
+      return `Their ${plural(stats.submissions, 'song')} scored between ${stats.lowest} and ${stats.highest} points, a gap of ${stats.range}.`
+    case 'underground':
+      return `Finished last in the standings with ${plural(Number(stats.total) || 0, 'point')}.`
+    case 'novelist':
+      return `Wrote ${stats.words.toLocaleString()} words of song descriptions across ${plural(stats.submissions, 'submission')}.`
+    case 'minimalist':
+      return `Submitted ${plural(stats.submissions, 'song')} without writing a single description.`
+    case 'community-pillar':
+      return `Left ${plural(stats.count, 'comment')}, more than anyone else.`
+    case 'provocative':
+      return `Got comments on their songs from ${plural(stats.commenterCount, 'different player')}.`
+    case 'cult-following': {
+      const core = [...stats.fans].sort((a, b) => b.points - a.points).slice(0, 2)
+      const share = core.reduce((sum, fan) => sum + fan.points, 0) / stats.totalPoints
+      return `${core.map(fan => nameOf(fan.voterId)).join(' and ')} supplied ${percent(share)} of their points.`
+    }
+    case 'golden-ear':
+      return `Across ${plural(stats.ballots, 'ballot')}, their points landed on their pool’s favourites with a ${percent(stats.rawScore)} hit rate.`
+    case 'deep-cut':
+      return `Across ${plural(stats.ballots, 'ballot')}, ${percent(stats.uniquenessRawScore)} of their support went to songs the rest of the pool passed over.`
+    case 'fastest':
+      return `On average got their song and ballot in ahead of ${percent(1 - stats.pace)} of the league.`
+    case 'slowest':
+      return `On average got their song and ballot in later than ${percent(stats.pace)} of the league.`
+    default:
+      return ''
+  }
+}
+
+export function buildSeasonBadges(data, settings) {
+  const scoredRoundIds = getScoredRoundIds(data.rounds, settings)
+  const scoredRounds = sortedRounds(data.rounds).filter(round => scoredRoundIds.has(round.id))
+  const pointsPerPlayer = settings?.points_per_player || 10
+  const leaderboard = buildLeaderboard({
+    players: data.players,
+    rounds: data.rounds,
+    songs: data.songs,
+    votes: data.votes,
+    duplicateGroups: data.duplicateGroups,
+    groupSongs: data.groupSongs,
+    scoredRoundIds,
+  })
+  const fairScores = buildFairScores({
+    songs: data.songs,
+    votes: data.votes,
+    duplicateGroups: data.duplicateGroups,
+    groupSongs: data.groupSongs,
+    roundGroups: data.roundGroups,
+    scoredRoundIds,
+    pointsPerPlayer,
+  })
+  const details = {}
+  const awardsByPlayerId = buildPlayerAwards({
+    players: data.players,
+    rounds: data.rounds,
+    songs: data.songs,
+    votes: data.votes,
+    comments: data.comments,
+    duplicateGroups: data.duplicateGroups,
+    groupSongs: data.groupSongs,
+    roundGroups: data.roundGroups,
+    scoredRoundIds,
+    pointsPerPlayer,
+    leaderboard,
+    fairScores,
+    latestScoredRoundId: scoredRounds[scoredRounds.length - 1]?.id || null,
+    details,
+  })
+
+  const playerById = new Map(data.players.map(player => [player.id, player]))
+  const nameOf = id => playerById.get(id)?.name || 'Someone'
+  return Object.values(AWARDS)
+    .filter(award => !RETRO_HIDDEN_BADGES.has(award.key))
+    .map(award => ({
+      ...award,
+      holders: Object.entries(awardsByPlayerId)
+        .filter(([, awards]) => awards.some(entry => entry.key === award.key))
+        .map(([id]) => playerById.get(id))
+        .filter(Boolean)
+        .sort((a, b) => a.name.localeCompare(b.name))
+        .map(player => ({ player, reason: badgeReason(award.key, details[award.key]?.[player.id], nameOf) })),
+    }))
+    .filter(award => award.holders.length > 0)
+}
+
+// Speed: how far into its own window each duty was done. Every round ran the same week:
+// submissions Monday-Wednesday, voting Thursday-Saturday (Pacific), so both windows are
+// three days. 0 is the window opening, 1 the deadline; anything past 1 was late (rounds
+// were sometimes held open to let a vote in). A ballot counts once it spends the full
+// budget; its time is the last vote write.
+const pacificMoment = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'America/Los_Angeles',
+  weekday: 'short',
+  hour: 'numeric',
+  minute: '2-digit',
+})
+
+export const formatPacificMoment = date => pacificMoment.format(date).replace(' AM', 'am').replace(' PM', 'pm')
+
+export const SPEED_WINDOW_DAYS = 3
+
+function median(values) {
+  if (values.length === 0) return null
+  const sorted = [...values].sort((a, b) => a - b)
+  const mid = Math.floor(sorted.length / 2)
+  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2
+}
+
+export function buildSpeed(data, settings) {
+  const rounds = seasonRounds(data, settings)
+  const budget = Number(settings?.points_per_player) || 10
+  const playerById = new Map(data.players.map(player => [player.id, player]))
+  const rows = new Map()
+  const rowFor = id => {
+    if (!rows.has(id)) rows.set(id, { player: playerById.get(id), submissions: [], ballots: [] })
+    return rows.get(id)
+  }
+  const events = []
+
+  rounds.forEach((round, index) => {
+    if (!round.week_start_date) return
+    const submitOpens = pacificDateTimeToUtc(round.week_start_date).getTime()
+    const voteOpens = pacificDateTimeToUtc(addDays(round.week_start_date, SPEED_WINDOW_DAYS)).getTime()
+    const voteCloses = pacificDateTimeToUtc(addDays(round.week_start_date, SPEED_WINDOW_DAYS * 2)).getTime()
+    const meta = { id: round.id, number: index + 1, theme: round.theme_name }
+    const record = (event, row, list) => {
+      rowFor(row)[list].push(event)
+      events.push(event)
+    }
+
+    for (const song of data.songs) {
+      if (song.round_id !== round.id || !song.created_at || !playerById.has(song.player_id)) continue
+      const time = new Date(song.created_at).getTime()
+      const share = (time - submitOpens) / (voteOpens - submitOpens)
+      record({ type: 'submission', id: song.id, round: meta, player: playerById.get(song.player_id), time, share }, song.player_id, 'submissions')
+    }
+
+    const ballots = new Map()
+    for (const vote of data.votes) {
+      if (vote.round_id !== round.id || !playerById.has(vote.voter_player_id)) continue
+      if (!ballots.has(vote.voter_player_id)) ballots.set(vote.voter_player_id, { points: 0, time: 0 })
+      const ballot = ballots.get(vote.voter_player_id)
+      ballot.points += Math.max(0, Number(vote.points) || 0)
+      const written = new Date(vote.updated_at || vote.created_at).getTime()
+      if (Number.isFinite(written)) ballot.time = Math.max(ballot.time, written)
+    }
+    for (const [voterId, ballot] of ballots) {
+      if (ballot.points !== budget || !ballot.time) continue
+      const share = (ballot.time - voteOpens) / (voteCloses - voteOpens)
+      record({ type: 'ballot', id: `${round.id}:${voterId}`, round: meta, player: playerById.get(voterId), time: ballot.time, share }, voterId, 'ballots')
+    }
+  })
+
+  // Lateness is capped so one ballot held open for days can't swamp a whole season.
+  const capped = share => Math.min(1.25, Math.max(0, share))
+  const players = [...rows.values()]
+    .filter(row => row.player && (row.submissions.length || row.ballots.length))
+    .map(row => {
+      const submitMedian = median(row.submissions.map(event => capped(event.share)))
+      const ballotMedian = median(row.ballots.map(event => capped(event.share)))
+      const all = [...row.submissions, ...row.ballots]
+      return {
+        ...row,
+        submitMedian,
+        ballotMedian,
+        pace: median(all.map(event => capped(event.share))),
+        lateCount: all.filter(event => event.share > 1).length,
+        lastDayCount: all.filter(event => event.share > 2 / 3 && event.share <= 1).length,
+        firstDayCount: all.filter(event => event.share <= 1 / 3).length,
+        total: all.length,
+      }
+    })
+    .sort((a, b) => a.pace - b.pace || a.player.name.localeCompare(b.player.name))
+
+  const sorted = type => events.filter(event => event.type === type).sort((a, b) => a.share - b.share)
+  const submissions = sorted('submission')
+  const ballots = sorted('ballot')
+  return {
+    players,
+    earliestSubmission: submissions[0] || null,
+    latestSubmission: submissions[submissions.length - 1] || null,
+    earliestBallot: ballots[0] || null,
+    latestBallot: ballots[ballots.length - 1] || null,
+    medianSubmit: median(submissions.map(event => capped(event.share))),
+    medianBallot: median(ballots.map(event => capped(event.share))),
+    lateCount: events.filter(event => event.share > 1).length,
+    lastDayShare: events.length ? events.filter(event => event.share > 2 / 3 && event.share <= 1).length / events.length : 0,
+  }
 }

@@ -32,18 +32,6 @@ export default function VoteMatrix({ data, settings }) {
     return highest
   }, [matrix, players, mode])
 
-  const topPair = useMemo(() => {
-    let best = null
-    for (const voter of players) {
-      for (const recipient of players) {
-        if (voter.id === recipient.id) continue
-        const cell = matrix.cell(voter.id, recipient.id)
-        if (!best || cell.points > best.cell.points) best = { voter, recipient, cell }
-      }
-    }
-    return best
-  }, [matrix, players])
-
   if (players.length === 0) {
     return <p className="muted">No votes yet.</p>
   }
@@ -155,13 +143,6 @@ export default function VoteMatrix({ data, settings }) {
           </span>
         </div>
       )}
-
-      <p className="vote-matrix-note muted">
-        Rows are voters, columns are who received the points. “Per round together” divides by the rounds where
-        the voter cast a ballot and the other player’s song was on their side, so splits don’t punish pairs who rarely met.
-        Self-votes and votes on your own duplicate are excluded; courtesy points aren’t votes, so they’re left out.
-        {topPair?.cell.points ? ` Biggest fan: ${topPair.voter.name} gave ${topPair.recipient.name} ${topPair.cell.points} points.` : ''}
-      </p>
     </div>
   )
 }

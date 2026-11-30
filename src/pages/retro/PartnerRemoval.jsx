@@ -116,13 +116,6 @@ export default function PartnerRemoval({ data, settings }) {
           </section>
         ))}
       </div>
-
-      <p className="vote-matrix-note muted">
-        Each row removes every vote the partner cast all season, rescored with the standings rules. Both finishes
-        are ranked without the partner, so a move comes only from their votes, not from them leaving the table.
-        Their songs stay in, because there’s no way to know where those points would have gone instead.
-        The honorary couple is two players outside the real couples whose votes held each other up the most.
-      </p>
     </div>
   )
 }

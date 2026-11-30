@@ -119,13 +119,6 @@ export default function SideTogetherness({ data, settings }) {
           </span>
         </div>
       )}
-
-      <p className="vote-matrix-note muted">
-        Each cell counts the rounds two players were on the same side, and so heard and voted on each other’s songs.
-        Colors show distance from the average pair: pink is more often together, slate is less.
-        Rows are ordered so players who shared the most rounds sit next to each other. The app’s side balancer
-        deliberately pairs up people who haven’t met recently, which keeps these counts close together.
-      </p>
     </div>
   )
 }

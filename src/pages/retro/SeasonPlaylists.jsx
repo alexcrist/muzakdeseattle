@@ -71,11 +71,6 @@ export default function SeasonPlaylists() {
           ))}
         </details>
       )}
-
-      <p className="vote-matrix-note muted">
-        Every song from the season, round by round in the order they were submitted. Each one was matched by title and
-        artist, the same way the weekly playlists are built. Songs submitted twice appear once.
-      </p>
     </div>
   )
 }

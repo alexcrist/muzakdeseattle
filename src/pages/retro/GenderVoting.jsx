@@ -131,12 +131,6 @@ export default function GenderVoting({ data, settings }) {
           })}
         </ol>
       </div>
-
-      <p className="vote-matrix-note muted">
-        “Gender-blind” spreads each ballot in proportion to the boys’ and girls’ songs in that voter’s pool that round
-        (their side, minus their own song), so it accounts for there being more girls and for the side splits.
-        With about {Math.round((groups.boys.points + groups.girls.points) / 10) * 10} points in all, a few points either way is noise.
-      </p>
     </div>
   )
 }
