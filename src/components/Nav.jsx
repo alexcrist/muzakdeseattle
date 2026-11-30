@@ -6,7 +6,6 @@ const ITEMS = [
   { path: '/rounds', Icon: RoundsIcon, label: 'Rounds', tone: 'rounds' },
   { path: '/players', Icon: PlayersIcon, label: 'Players', tone: 'players' },
   { path: '/songs', Icon: SongsIcon, label: 'Songs', tone: 'songs' },
-  { path: '/szn-2-retro', Icon: RetroIcon, label: 'Retro', tone: 'retro' },
   { path: '/admin', Icon: AdminIcon, label: 'Admin', tone: 'admin' },
 ]
 
@@ -76,16 +75,6 @@ function SongsIcon() {
       <circle className="nav-icon-hole" cx="14" cy="14" r="5" />
       <circle className="nav-icon-line-fill" cx="14" cy="14" r="1.5" />
       <path className="nav-icon-line" d="M19 7h3M19 21h3" />
-    </svg>
-  )
-}
-
-function RetroIcon() {
-  return (
-    <svg viewBox="0 0 32 32" focusable="false">
-      <path className="nav-icon-pop" d="M9 9h17v16H9Z" />
-      <path className="nav-icon-core" d="M6 6h17v16H6Z" />
-      <path className="nav-icon-line" d="M10 18v-3M14 18v-7M18 18v-5" />
     </svg>
   )
 }

@@ -11,7 +11,6 @@ const loadersByPath = {
   '/rounds': loadRoundsPage,
   '/players': loadPlayerListPage,
   '/songs': loadPastSongsPage,
-  '/szn-2-retro': loadRetroPage,
   '/admin': loadAdminPage,
 }
 

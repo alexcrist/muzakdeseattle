@@ -3001,7 +3001,7 @@ select:focus {
   left: 1rem;
   z-index: 20;
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   gap: 0.35rem;
   max-width: 840px;
   margin: 0 auto;
@@ -3054,12 +3054,6 @@ select:focus {
   --nav-fill: var(--grape);
   --nav-pop: var(--pink);
   --nav-soft: var(--grape-soft);
-}
-
-.nav-retro {
-  --nav-fill: var(--orange);
-  --nav-pop: var(--aqua);
-  --nav-soft: #ffe6d9;
 }
 
 .nav-admin {
