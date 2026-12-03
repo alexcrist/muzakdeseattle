@@ -1,81 +1,69 @@
 import { useMemo } from 'react'
 import { buildVoteRelationships } from '../../lib/retro.js'
 
-const perRound = rate => rate.toFixed(1)
+const pts = count => `${count} ${count === 1 ? 'pt' : 'pts'}`
 const rounds = count => `${count} ${count === 1 ? 'round' : 'rounds'}`
 
-// One direction of a pair: a caption naming the direction, then a bar with its value
-// attached to the end of the fill so it can only belong to that bar.
-function Direction({ label, value, max, tone, slot }) {
-  const pct = max ? (value / max) * 100 : 0
-  const inside = pct > 78
+// Each pair is a block of two lines, one per direction, and each line reads as a sentence:
+// giver → receiver, a bar, and the points. Names sit in aligned columns so the arrows line up.
+function PairBlock({ lines, max, title }) {
   return (
-    <span className={`love-dir is-${slot}`}>
-      <span className="love-dir-label">{label}</span>
-      <span className="love-bar">
-        <span className={`love-bar-fill is-${tone}`} style={{ width: `${pct}%` }} />
-        <span
-          className={`love-num ${inside ? 'is-inside' : ''}`}
-          style={inside ? { right: `calc(${100 - pct}% + 0.35rem)` } : { left: `calc(${pct}% + 0.35rem)` }}
-        >
-          {perRound(value)}
-        </span>
-      </span>
-    </span>
+    <li className="pair-block" title={title}>
+      {lines.map(line => (
+        <div key={line.from.id} className={`pair-line is-${line.tone}`}>
+          <span className="pair-from">{line.from.name}</span>
+          <span className="pair-arrow" aria-hidden="true">→</span>
+          <span className="pair-to">{line.to.name}</span>
+          <span className="pair-track">
+            <i className="pair-bar" style={{ width: `${(line.points / max) * 100}%` }} />
+          </span>
+          <span className="pair-points">{pts(line.points)}</span>
+        </div>
+      ))}
+    </li>
   )
 }
 
-export function UnrequitedLove({ data, settings }) {
-  const { unrequited, leagueRate } = useMemo(() => buildVoteRelationships(data, settings), [data, settings])
-  if (unrequited.length === 0) return <p className="muted">Not enough shared rounds yet.</p>
-  const max = Math.max(...unrequited.map(row => row.given.rate))
+export function WinTrading({ data, settings }) {
+  const { trading, maxPoints } = useMemo(() => buildVoteRelationships(data, settings), [data, settings])
+  if (trading.length === 0) return <p className="muted">Not enough shared rounds yet.</p>
 
   return (
-    <div className="love">
-      <p className="muted love-note">
-        Points per round in the same pool. The average player gives another {perRound(leagueRate)} a round.
-      </p>
-      <ol className="love-list">
-        {unrequited.map(row => (
-          <li key={`${row.from.id}:${row.to.id}`} className="love-row">
-            <span className="love-names">
-              <strong>{row.from.name}</strong> <span className="muted">→</span> <strong>{row.to.name}</strong>
-            </span>
-            <Direction slot="first" label="Given" value={row.given.rate} max={max} tone="give" />
-            <Direction slot="second" label="Returned" value={row.returned.rate} max={max} tone="back" />
-            <span className="love-detail muted">
-              {row.given.points} pts given, {row.returned.points} back, over {rounds(Math.min(row.given.sharedRounds, row.returned.sharedRounds))}
-            </span>
-          </li>
+    <div className="mirror">
+      <ol className="pair-list">
+        {trading.map(pair => (
+          <PairBlock
+            key={`${pair.a.id}:${pair.b.id}`}
+            max={maxPoints}
+            title={`${rounds(Math.min(pair.ab.sharedRounds, pair.ba.sharedRounds))} on the same side`}
+            lines={[
+              { from: pair.a, to: pair.b, points: pair.ab.points, tone: 'give' },
+              { from: pair.b, to: pair.a, points: pair.ba.points, tone: 'give' },
+            ]}
+          />
         ))}
       </ol>
     </div>
   )
 }
 
-export function WinTrading({ data, settings }) {
-  const { trading, leagueRate } = useMemo(() => buildVoteRelationships(data, settings), [data, settings])
-  if (trading.length === 0) return <p className="muted">Not enough shared rounds yet.</p>
-  const max = Math.max(...trading.flatMap(pair => [pair.ab.rate, pair.ba.rate]))
+export function UnrequitedLove({ data, settings }) {
+  const { unrequited, maxPoints } = useMemo(() => buildVoteRelationships(data, settings), [data, settings])
+  if (unrequited.length === 0) return <p className="muted">Not enough shared rounds yet.</p>
 
   return (
-    <div className="love">
-      <p className="muted love-note">
-        Pairs who kept voting for each other, ranked by the weaker direction. Points per round in the same pool; the
-        average is {perRound(leagueRate)}.
-      </p>
-      <ol className="love-list">
-        {trading.map(pair => (
-          <li key={`${pair.a.id}:${pair.b.id}`} className="love-row">
-            <span className="love-names">
-              <strong>{pair.a.name}</strong> <span className="muted">⇄</span> <strong>{pair.b.name}</strong>
-            </span>
-            <Direction slot="first" label={`${pair.a.name} → ${pair.b.name}`} value={pair.ab.rate} max={max} tone="give" />
-            <Direction slot="second" label={`${pair.b.name} → ${pair.a.name}`} value={pair.ba.rate} max={max} tone="give" />
-            <span className="love-detail muted">
-              {pair.ab.points} and {pair.ba.points} pts over {rounds(Math.min(pair.ab.sharedRounds, pair.ba.sharedRounds))}
-            </span>
-          </li>
+    <div className="mirror">
+      <ol className="pair-list">
+        {unrequited.map(row => (
+          <PairBlock
+            key={`${row.from.id}:${row.to.id}`}
+            max={maxPoints}
+            title={`${rounds(Math.min(row.given.sharedRounds, row.returned.sharedRounds))} on the same side`}
+            lines={[
+              { from: row.from, to: row.to, points: row.given.points, tone: 'give' },
+              { from: row.to, to: row.from, points: row.returned.points, tone: 'back' },
+            ]}
+          />
         ))}
       </ol>
     </div>

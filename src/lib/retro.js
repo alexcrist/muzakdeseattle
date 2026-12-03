@@ -12,6 +12,19 @@ export function seasonRounds(data, settings) {
     .filter(round => roundIdsWithSongs.has(round.id))
 }
 
+// Season totals for the "By the numbers" panel.
+export function buildSeasonTotals(data, settings) {
+  const rounds = seasonRounds(data, settings)
+  const roundIds = new Set(rounds.map(round => round.id))
+  const votes = data.votes.filter(vote => roundIds.has(vote.round_id) && Number(vote.points) > 0)
+  return {
+    rounds: rounds.length,
+    songs: data.songs.filter(song => roundIds.has(song.round_id)).length,
+    points: votes.reduce((sum, vote) => sum + Number(vote.points), 0),
+    comments: data.comments.filter(comment => roundIds.has(comment.round_id)).length,
+  }
+}
+
 // A vote only counts when the voter did not submit the song, or any song merged with it.
 function countedVoteChecker(data) {
   const songById = new Map(data.songs.map(song => [song.id, song]))
@@ -337,7 +350,10 @@ export const genderOf = playerId => (BOY_PLAYER_IDS.has(playerId) ? 'boys' : 'gi
 // Compares where each ballot's points went with where they would go if the voter
 // ignored gender, i.e. spread in proportion to the boys' and girls' songs actually
 // in that voter's pool that round (their side, minus their own song).
-export function buildGenderVoting(data, settings) {
+// Two-group voting lean. Each ballot is compared with its own pool: if the voter ignored
+// which group a song came from, their points would land on group A in proportion to A's
+// share of the songs they could vote for. classify(playerId) returns 'a' or 'b'.
+function buildGroupVoting(data, settings, classify) {
   const rounds = seasonRounds(data, settings)
   const roundIds = new Set(rounds.map(round => round.id))
   const songById = new Map(data.songs.map(song => [song.id, song]))
@@ -356,8 +372,8 @@ export function buildGenderVoting(data, settings) {
     ballots.get(key).push(vote)
   }
 
-  const blank = () => ({ points: 0, toBoys: 0, toGirls: 0, expectedToBoys: 0 })
-  const groups = { boys: blank(), girls: blank() }
+  const blank = () => ({ points: 0, toA: 0, toB: 0, expectedToA: 0 })
+  const groups = { a: blank(), b: blank() }
   const byPlayer = new Map()
 
   for (const [key, ballot] of ballots) {
@@ -370,43 +386,51 @@ export function buildGenderVoting(data, settings) {
       return voterSide == null || songSide == null || songSide === voterSide
     })
     if (pool.length === 0) continue
-    const boysShareOfPool = pool.filter(song => genderOf(song.player_id) === 'boys').length / pool.length
+    const aShareOfPool = pool.filter(song => classify(song.player_id) === 'a').length / pool.length
 
-    const gender = genderOf(voterId)
-    if (!byPlayer.has(voterId)) byPlayer.set(voterId, { gender, ...blank() })
-    for (const target of [groups[gender], byPlayer.get(voterId)]) {
+    const group = classify(voterId)
+    if (!byPlayer.has(voterId)) byPlayer.set(voterId, { group, ...blank() })
+    for (const target of [groups[group], byPlayer.get(voterId)]) {
       for (const vote of ballot) {
         const points = Number(vote.points) || 0
         target.points += points
-        if (genderOf(songById.get(vote.song_id).player_id) === 'boys') target.toBoys += points
-        else target.toGirls += points
-        target.expectedToBoys += points * boysShareOfPool
+        if (classify(songById.get(vote.song_id).player_id) === 'a') target.toA += points
+        else target.toB += points
+        target.expectedToA += points * aShareOfPool
       }
     }
   }
 
   const summarize = row => {
-    const boysShare = row.points ? row.toBoys / row.points : 0
-    const expectedBoysShare = row.points ? row.expectedToBoys / row.points : 0
-    return { ...row, boysShare, expectedBoysShare }
+    const aShare = row.points ? row.toA / row.points : 0
+    const expectedAShare = row.points ? row.expectedToA / row.points : 0
+    // Positive leans toward group B, negative toward group A, in percentage points of the ballot.
+    return { ...row, aShare, expectedAShare, lean: expectedAShare - aShare }
   }
 
   const players = data.players
     .filter(player => byPlayer.has(player.id))
-    .map(player => {
-      const row = summarize(byPlayer.get(player.id))
-      // Positive leans toward girls, negative toward boys, in percentage points of the ballot.
-      return { player, ...row, lean: row.expectedBoysShare - row.boysShare }
-    })
-    .sort((a, b) => b.lean - a.lean || a.player.name.localeCompare(b.player.name))
+    .map(player => ({ player, ...summarize(byPlayer.get(player.id)) }))
+    .sort((x, y) => y.lean - x.lean || x.player.name.localeCompare(y.player.name))
 
+  const count = key => players.filter(row => row.group === key).length
+  return { groups: { a: summarize(groups.a), b: summarize(groups.b) }, players, counts: { a: count('a'), b: count('b') } }
+}
+
+export function buildGenderVoting(data, settings) {
+  const result = buildGroupVoting(data, settings, id => (genderOf(id) === 'boys' ? 'a' : 'b'))
+  const rename = row => ({
+    ...row,
+    toBoys: row.toA,
+    toGirls: row.toB,
+    expectedToBoys: row.expectedToA,
+    boysShare: row.aShare,
+    expectedBoysShare: row.expectedAShare,
+  })
   return {
-    groups: { boys: summarize(groups.boys), girls: summarize(groups.girls) },
-    players,
-    counts: {
-      boys: data.players.filter(player => byPlayer.has(player.id) && genderOf(player.id) === 'boys').length,
-      girls: data.players.filter(player => byPlayer.has(player.id) && genderOf(player.id) === 'girls').length,
-    },
+    groups: { boys: rename(result.groups.a), girls: rename(result.groups.b) },
+    players: result.players.map(row => ({ ...rename(row), gender: row.group === 'a' ? 'boys' : 'girls' })),
+    counts: { boys: result.counts.a, girls: result.counts.b },
   }
 }
 
@@ -683,6 +707,21 @@ export function buildGooseEggs(data, settings) {
 export function buildSongResults(data, settings) {
   const rounds = seasonRounds(data, settings)
   const playerById = new Map(data.players.map(player => [player.id, player]))
+  const isCounted = countedVoteChecker(data)
+  // Who voted for each song, summed across a merged duplicate's songs; self-votes never count.
+  const votersFor = songIds => {
+    const ids = new Set(songIds)
+    const byVoter = new Map()
+    for (const vote of data.votes) {
+      const points = Number(vote.points) || 0
+      if (!points || !ids.has(vote.song_id) || !isCounted(vote)) continue
+      byVoter.set(vote.voter_player_id, (byVoter.get(vote.voter_player_id) || 0) + points)
+    }
+    return [...byVoter.entries()]
+      .map(([id, points]) => ({ player: playerById.get(id), points }))
+      .filter(row => row.player)
+      .sort((a, b) => b.points - a.points || a.player.name.localeCompare(b.player.name))
+  }
   const results = []
   rounds.forEach((round, index) => {
     const sides = sidesForRound(data.roundGroups, round.id)
@@ -706,6 +745,7 @@ export function buildSongResults(data, settings) {
         voteCount: entry.voteCount,
         submitters: entry.submitterIds.map(id => playerById.get(id)).filter(Boolean),
         memberSongIds: entry.member_song_ids || [],
+        voters: votersFor([entry.id, ...(entry.member_song_ids || [])]),
       })
     }
   })
@@ -874,9 +914,20 @@ export function buildTasteMatch(data, settings) {
     }
   }
   const players = [...best.values()].sort((x, y) => y.score - x.score || x.player.name.localeCompare(y.player.name))
+
+  // Each player's least alike partner: the same pairs, read from the bottom. On a tie,
+  // the pair with more rounds together wins, since that low score rests on more ballots.
+  const worst = new Map()
+  const ascending = [...pairs].sort((x, y) => x.match - y.match || y.rounds - x.rounds)
+  for (const pair of ascending) {
+    for (const [self, other] of [[pair.a, pair.b], [pair.b, pair.a]]) {
+      if (!worst.has(self.id)) worst.set(self.id, { player: self, match: other, score: pair.match, rounds: pair.rounds, sharedPicks: pair.sharedPicks })
+    }
+  }
+  const farthest = [...worst.values()].sort((x, y) => x.score - y.score || x.player.name.localeCompare(y.player.name))
   const mean = pairs.length ? pairs.reduce((sum, pair) => sum + pair.match, 0) / pairs.length : 0
 
-  return { pairs, players, mean, roundCount: rounds.length }
+  return { pairs, players, farthest, mean, roundCount: rounds.length }
 }
 
 // Badges from the Players page, with whoever holds them and a sentence on why. Uses the
@@ -896,13 +947,18 @@ function badgeReason(key, stats, nameOf) {
       return 'Never put forward a round theme.'
     case 'lurker':
       return `Submitted ${plural(stats.submissions, 'song')} without leaving a single comment.`
-    case 'best-song':
-      return `“${stats.title}” by ${stats.artist} scored ${plural(stats.totalPoints, 'point')}, the most of any song.`
+    case 'best-song': {
+      const songs = stats.songs?.length ? stats.songs : [stats]
+      const names = songs.map(song => `“${song.title}” by ${song.artist}`)
+      if (names.length === 1) return `${names[0]} scored ${plural(stats.totalPoints, 'point')}, the most of any song.`
+      const list = `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
+      return `${list} ${names.length === 2 ? "both" : "all"} scored ${plural(stats.totalPoints, "point")}, tied for the most of any song.`
+    }
     case 'highs-and-lows':
     case 'consistency-queen':
       return `Their ${plural(stats.submissions, 'song')} scored between ${stats.lowest} and ${stats.highest} points, a gap of ${stats.range}.`
     case 'underground':
-      return `Finished last in the standings with ${plural(Number(stats.total) || 0, 'point')}.`
+      return `Stayed truest to their own taste all season, and won over ${plural(Number(stats.total) || 0, 'point')} from the listeners ready for it.`
     case 'novelist':
       return `Wrote ${stats.words.toLocaleString()} words of song descriptions across ${plural(stats.submissions, 'submission')}.`
     case 'minimalist':
@@ -971,6 +1027,15 @@ export function buildSeasonBadges(data, settings) {
 
   const playerById = new Map(data.players.map(player => [player.id, player]))
   const nameOf = id => playerById.get(id)?.name || 'Someone'
+
+  // The award keeps one song per player; list every song that tied for the top score.
+  const songResults = buildSongResults(data, settings)
+  for (const [playerId, stats] of Object.entries(details['best-song'] || {})) {
+    if (!stats) continue
+    stats.songs = songResults.filter(result =>
+      result.totalPoints === stats.totalPoints && scoredRoundIds.has(result.round.id) && result.submitters.some(player => player.id === playerId))
+  }
+
   return Object.values(AWARDS)
     .filter(award => !RETRO_HIDDEN_BADGES.has(award.key))
     .map(award => ({
@@ -1014,10 +1079,21 @@ export function buildSpeed(data, settings) {
   const playerById = new Map(data.players.map(player => [player.id, player]))
   const rows = new Map()
   const rowFor = id => {
-    if (!rows.has(id)) rows.set(id, { player: playerById.get(id), submissions: [], ballots: [] })
+    if (!rows.has(id)) rows.set(id, { player: playerById.get(id), submissions: [], ballots: [], firstRound: Infinity })
     return rows.get(id)
   }
   const events = []
+  // The first scheduled round each player showed up in (a song, a vote or a side), so
+  // someone who joined mid-season isn't charged with missing rounds before they arrived.
+  const scheduled = rounds.filter(round => round.week_start_date)
+  scheduled.forEach((round, index) => {
+    const seen = id => {
+      if (playerById.has(id)) rowFor(id).firstRound = Math.min(rowFor(id).firstRound, index)
+    }
+    data.songs.forEach(song => song.round_id === round.id && seen(song.player_id))
+    data.votes.forEach(vote => vote.round_id === round.id && seen(vote.voter_player_id))
+    Object.keys(sidesForRound(data.roundGroups, round.id).sideByPlayerId).forEach(seen)
+  })
 
   rounds.forEach((round, index) => {
     if (!round.week_start_date) return
@@ -1053,6 +1129,7 @@ export function buildSpeed(data, settings) {
     }
   })
 
+  const scheduledRounds = scheduled.length
   // Lateness is capped so one ballot held open for days can't swamp a whole season.
   const capped = share => Math.min(1.25, Math.max(0, share))
   const players = [...rows.values()]
@@ -1061,12 +1138,23 @@ export function buildSpeed(data, settings) {
       const submitMedian = median(row.submissions.map(event => capped(event.share)))
       const ballotMedian = median(row.ballots.map(event => capped(event.share)))
       const all = [...row.submissions, ...row.ballots]
+      // A missing song or a missing (or partial) ballot counts as late too.
+      const expected = Math.max(0, scheduledRounds - row.firstRound)
+      const songRounds = new Set(row.submissions.map(event => event.round.id)).size
+      const ballotRounds = new Set(row.ballots.map(event => event.round.id)).size
+      const pastDeadline = all.filter(event => event.share > 1).length
+      const missed = Math.max(0, expected - songRounds) + Math.max(0, expected - ballotRounds)
       return {
         ...row,
         submitMedian,
         ballotMedian,
         pace: median(all.map(event => capped(event.share))),
-        lateCount: all.filter(event => event.share > 1).length,
+        pastDeadline,
+        missed,
+        lateCount: pastDeadline + missed,
+        // Never late counts only for a perfect season: a song and a full ballot in every
+        // round (partial ballots are never recorded above), and none of it past a deadline.
+        neverLate: pastDeadline === 0 && songRounds === scheduledRounds && ballotRounds === scheduledRounds,
         lastDayCount: all.filter(event => event.share > 2 / 3 && event.share <= 1).length,
         firstDayCount: all.filter(event => event.share <= 1 / 3).length,
         total: all.length,
@@ -1091,7 +1179,11 @@ export function buildSpeed(data, settings) {
 }
 
 // Best comments: ranked by likes, not counting anyone liking their own comment.
-export function buildBestComments(data, settings, limit = 10) {
+// Comments with at least BEST_COMMENT_MIN_LIKES likes, each shown inside its whole thread:
+// every comment on the same song, or on the author's side of the round thread.
+export const BEST_COMMENT_MIN_LIKES = 4
+
+export function buildBestComments(data, settings) {
   const rounds = seasonRounds(data, settings)
   const roundById = new Map(rounds.map((round, index) => [round.id, { ...round, number: index + 1 }]))
   const playerById = new Map(data.players.map(player => [player.id, player]))
@@ -1122,8 +1214,25 @@ export function buildBestComments(data, settings, limit = 10) {
         likers: likerIds.map(likerId => playerById.get(likerId)).filter(Boolean),
       }
     })
-    .filter(comment => comment.author)
+    .filter(comment => comment.author && comment.likers.length >= BEST_COMMENT_MIN_LIKES)
     .sort((a, b) => b.likers.length - a.likers.length || String(a.created_at).localeCompare(String(b.created_at)))
+
+  const byTime = (a, b) => String(a.created_at).localeCompare(String(b.created_at))
+  for (const comment of comments) {
+    const sides = sidesForRound(data.roundGroups, comment.round_id)
+    const sameSide = other => !sides.isSplit || sides.sideByPlayerId[other.player_id] === sides.sideByPlayerId[comment.player_id]
+    const thread = [...commentById.values()]
+      .filter(other => other.round_id === comment.round_id && (other.song_id || null) === (comment.song_id || null))
+      .filter(other => comment.song_id || sameSide(other))
+      .sort(byTime)
+    comment.thread = thread.map(other => ({
+      ...other,
+      author: playerById.get(other.player_id) || null,
+      likers: (likersByComment.get(other.id) || []).map(likerId => playerById.get(likerId)).filter(Boolean),
+      isFeatured: other.id === comment.id,
+      isOp: Boolean(comment.song && other.player_id === comment.song.player_id),
+    }))
+  }
 
   const commentCounts = new Map()
   for (const comment of commentById.values()) commentCounts.set(comment.player_id, (commentCounts.get(comment.player_id) || 0) + 1)
@@ -1137,7 +1246,7 @@ export function buildBestComments(data, settings, limit = 10) {
     .sort((a, b) => b.rate - a.rate)[0] || null
 
   return {
-    comments: comments.slice(0, limit),
+    comments,
     totalComments: commentById.size,
     totalLikes: [...likesReceived.values()].reduce((sum, count) => sum + count, 0),
     mostLiked: top(likesReceived),
@@ -1196,7 +1305,10 @@ export function buildVoteRelationships(data, settings, limit = 8) {
     return rounds ? points / rounds : 0
   })()
 
-  return { unrequited, trading, leagueRate }
+  // One scale for both cards, in raw points, so their bars can be compared directly.
+  const maxPoints = Math.max(1, ...unrequited.map(row => row.given.points), ...trading.flatMap(pair => [pair.ab.points, pair.ba.points]))
+
+  return { unrequited, trading, leagueRate, maxPoints }
 }
 
 // Does writing a note help? Each song is scored against its own pool: 1.0 is the pool's
@@ -1339,7 +1451,7 @@ export function buildBandwagon(data, settings) {
   const isCounted = countedVoteChecker(data)
   const tallies = new Map()
   const tally = id => {
-    if (!tallies.has(id)) tallies.set(id, { weighted: 0, points: 0, ballots: 0, topPickWins: 0, topPickBallots: 0, ballotScores: [] })
+    if (!tallies.has(id)) tallies.set(id, { weighted: 0, points: 0, ballots: 0, favouritePicks: 0, ballotScores: [] })
     return tallies.get(id)
   }
 
@@ -1404,14 +1516,10 @@ export function buildBandwagon(data, settings) {
       row.ballots += 1
       row.ballotScores.push({ round: { ...round, number: index + 1 }, score: ballotScore })
 
-      // Did their single biggest pick turn out to be the rest of the pool's favourite?
-      const biggest = Math.max(...ballot.map(pick => pick.points))
-      const topPicks = ballot.filter(pick => pick.points === biggest)
-      if (topPicks.length === 1) {
-        const best = Math.max(...others.values())
-        row.topPickBallots += 1
-        if (others.get(topPicks[0].entry.id) === best) row.topPickWins += 1
-      }
+      // Every song on the ballot that the rest of the pool liked most (ties included) counts
+      // once, so backing two co-favourites in one round counts twice.
+      const best = Math.max(...others.values())
+      if (best > 0) row.favouritePicks += ballot.filter(pick => others.get(pick.entry.id) === best).length
     }
   })
 

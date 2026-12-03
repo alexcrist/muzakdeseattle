@@ -11,19 +11,24 @@ function changeLabel(row) {
   const places = row.rankWithout - row.rank
   if (places === 0) return 'No change'
   const word = Math.abs(places) === 1 ? 'place' : 'places'
-  return places > 0 ? `Down ${places} ${word}` : `Up ${-places} ${word}`
+  // Read as the card's question: where they'd land if their partner sat out.
+  return places > 0 ? `Drops ${places} ${word}` : `Rises ${-places} ${word}`
 }
 
 function Dumbbell({ row, fieldSize }) {
-  const x = rank => `${((rank - 1) / Math.max(1, fieldSize - 1)) * 100}%`
+  // 1st place sits on the far right, last place on the far left, so climbing moves right.
+  const position = rank => ((fieldSize - rank) / Math.max(1, fieldSize - 1)) * 100
+  const x = rank => `${position(rank)}%`
   const places = row.rankWithout - row.rank
   const tone = places > 0 ? 'is-down' : places < 0 ? 'is-up' : 'is-same'
-  const left = Math.min(row.rank, row.rankWithout)
-  const right = Math.max(row.rank, row.rankWithout)
+  const left = Math.min(position(row.rank), position(row.rankWithout))
+  const right = Math.max(position(row.rank), position(row.rankWithout))
   return (
     <li className={`partner-row ${tone}`}>
       <div className="partner-row-label">
-        <strong>{row.player.name}</strong>
+        <span className="partner-row-name">
+          <strong>{row.player.name}</strong>
+        </span>
         <span className="muted">without {row.removed.name}</span>
       </div>
       <div
@@ -33,18 +38,18 @@ function Dumbbell({ row, fieldSize }) {
       >
         <span className="partner-axis" />
         {places !== 0 && (
-          // The arrow runs from the actual finish to the finish without the partner,
-          // stopping short of the dot so the arrowhead stays visible.
+          // The arrow runs from the actual finish to the finish without the partner, the same
+          // order as the "1st → 2nd" text. Its head is centred on the new finish, where a dot would sit.
           <span
-            className={`partner-arrow ${places > 0 ? 'points-right' : 'points-left'}`}
-            style={{
-              left: `calc(${x(left)} + ${places > 0 ? '0.45rem' : '1.1rem'})`,
-              width: `calc(${x(right)} - ${x(left)} - 1.55rem)`,
-            }}
+            className={`partner-arrow ${places > 0 ? 'points-left' : 'points-right'}`}
+            style={{ left: `${left}%`, width: `${right - left}%` }}
+            title={`Without: ${ordinal(row.rankWithout)}`}
           />
         )}
         <span className="partner-dot is-actual" style={{ left: x(row.rank) }} title={`Actual: ${ordinal(row.rank)}`} />
-        <span className="partner-dot is-without" style={{ left: x(row.rankWithout) }} title={`Without: ${ordinal(row.rankWithout)}`} />
+        {places === 0 && (
+          <span className="partner-dot is-without" style={{ left: x(row.rankWithout) }} title={`Without: ${ordinal(row.rankWithout)}`} />
+        )}
       </div>
       <div className="partner-row-value">
         <strong>{ordinal(row.rank)} → {ordinal(row.rankWithout)}</strong>
@@ -66,55 +71,22 @@ export default function PartnerRemoval({ data, settings }) {
   if (groups.length === 0) return <p className="muted">Not enough ballots yet.</p>
 
   const fieldSize = groups[0].rows[0].fieldSize
-  const allRows = groups.flatMap(group => group.rows)
-  const lostTitle = allRows.find(row => row.rank === 1 && row.rankWithout > 1)
-  const biggest = couples.flat().reduce((best, row) => (
-    !best || row.rankWithout - row.rank > best.rankWithout - best.rank ? row : best
-  ), null)
 
   return (
     <div className="partner-removal">
-      <div className="gender-legend" aria-hidden="true">
-        <span><i className="partner-legend-dot is-actual" />Actual finish</span>
-        <span><i className="partner-legend-dot is-without" />Without that voter</span>
-        <span className="partner-legend-axis">#1 on the left, #{fieldSize} on the right</span>
-      </div>
-
-      <ul className="gender-takeaways">
-        {lostTitle && (
-          <li>
-            Without {lostTitle.removed.name}’s votes, <strong>{lostTitle.player.name}</strong> would have finished{' '}
-            {ordinal(lostTitle.rankWithout)}, not 1st.
-          </li>
-        )}
-        {biggest && biggest !== lostTitle && biggest.rankWithout > biggest.rank && (
-          <li>
-            Most partner-powered: <strong>{biggest.player.name}</strong>, {ordinal(biggest.rank)} →{' '}
-            {ordinal(biggest.rankWithout)} without {biggest.removed.name}.
-          </li>
-        )}
-        {honorary && (
-          <li>
-            Honorary couple <strong>{honorary[0].player.name} & {honorary[1].player.name}</strong> prop each other up:{' '}
-            {honorary[0].player.name} goes {ordinal(honorary[0].rank)} → {ordinal(honorary[0].rankWithout)} without{' '}
-            {honorary[1].player.name}, and {honorary[1].player.name} goes {ordinal(honorary[1].rank)} →{' '}
-            {ordinal(honorary[1].rankWithout)} without {honorary[0].player.name}.
-          </li>
-        )}
-      </ul>
-
       <div className="partner-groups">
-        {groups.map(group => (
-          <section key={group.key} className={`partner-group ${group.honorary ? 'is-honorary' : ''}`}>
-            <h3>
-              {group.honorary && <span className="partner-honorary-tag">Honorary couple</span>}
-              {group.rows[0].player.name} & {group.rows[1].player.name}
-            </h3>
+        {groups.map(group => [
+          group.honorary && <span key="honorary-tag" className="partner-honorary-tag">Honorary couple</span>,
+          <section
+            key={group.key}
+            className={`partner-group ${group.honorary ? 'is-honorary' : ''}`}
+            aria-label={`${group.honorary ? 'Honorary couple' : 'Couple'}: ${group.rows[0].player.name} & ${group.rows[1].player.name}`}
+          >
             <ul>
               {group.rows.map(row => <Dumbbell key={row.player.id} row={row} fieldSize={fieldSize} />)}
             </ul>
-          </section>
-        ))}
+          </section>,
+        ])}
       </div>
     </div>
   )

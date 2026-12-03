@@ -3690,6 +3690,76 @@ select:focus {
   gap: 0.2rem;
 }
 
+.retro-section-heading h3 {
+  font-size: 1.45rem;
+}
+
+.retro-group {
+  display: grid;
+  min-width: 0;
+}
+
+.retro-group + .retro-group {
+  margin-top: 3rem;
+}
+
+.retro-group-header {
+  display: grid;
+  gap: 0.25rem;
+  margin-bottom: 1rem;
+}
+
+.retro-group-header h2 {
+  font-size: 2rem;
+}
+
+.season-totals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 0.75rem;
+  padding: 0;
+  list-style: none;
+}
+
+.season-total {
+  display: grid;
+  align-content: start;
+  gap: 0.15rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+
+.season-total-value {
+  color: var(--pink);
+  font-family: var(--font-display);
+  font-size: 2.3rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.season-total-label {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.season-total-icon {
+  width: 1.6rem;
+  height: 1.6rem;
+  margin-bottom: 0.35rem;
+  fill: currentColor;
+  stroke: currentColor;
+  stroke-width: 0;
+  color: var(--accent);
+}
+
+.season-total.is-rounds { --accent: var(--grape); }
+.season-total.is-songs { --accent: var(--pink); }
+.season-total.is-hours { --accent: var(--aqua); }
+.season-total.is-points { --accent: #e8a800; }
+.season-total.is-comments { --accent: var(--mint); }
+
 .vote-matrix {
   --matrix-hi: #b3105f;
   --matrix-lo: #fff4f9;
@@ -3875,7 +3945,7 @@ select:focus {
 
 .gender-voting {
   --boys: #1c8fb3;
-  --girls: #e8743b;
+  --girls: #d43d87;
   display: grid;
   gap: 1.1rem;
   min-width: 0;
@@ -3907,105 +3977,6 @@ select:focus {
 .gender-swatch.is-boys { background: var(--boys); }
 .gender-swatch.is-girls { background: var(--girls); }
 
-.gender-swatch.is-expected {
-  width: 0;
-  height: 0.9rem;
-  border-radius: 0;
-  border-left: 2px dashed var(--ink);
-}
-
-.gender-split {
-  display: grid;
-  gap: 1rem;
-}
-
-.gender-split-row {
-  display: grid;
-  grid-template-columns: 9rem minmax(0, 1fr) 7.5rem;
-  align-items: center;
-  gap: 1rem;
-}
-
-.gender-split-label {
-  display: grid;
-  font-size: 0.85rem;
-}
-
-.gender-split-label .muted {
-  font-size: 0.75rem;
-}
-
-.gender-split-track {
-  display: grid;
-  gap: 0.25rem;
-  min-width: 0;
-}
-
-.gender-expected-row {
-  position: relative;
-  height: 1rem;
-}
-
-.gender-expected-label {
-  position: absolute;
-  transform: translateX(-50%);
-  white-space: nowrap;
-  color: var(--ink);
-  font-size: 0.72rem;
-  font-weight: 750;
-}
-
-.gender-split-bar {
-  position: relative;
-  display: flex;
-  gap: 2px;
-  height: 1.6rem;
-}
-
-.gender-seg {
-  flex-grow: 0;
-  flex-shrink: 1;
-  min-width: 0;
-}
-
-.gender-seg.is-boys {
-  border-radius: 4px 0 0 4px;
-  background: var(--boys);
-}
-
-.gender-seg.is-girls {
-  border-radius: 0 4px 4px 0;
-  background: var(--girls);
-}
-
-.gender-expected-mark {
-  position: absolute;
-  top: -0.3rem;
-  bottom: -0.3rem;
-  width: 0;
-  border-left: 2px dashed var(--ink);
-  transform: translateX(-1px);
-}
-
-.gender-split-values {
-  display: flex;
-  justify-content: space-between;
-  color: var(--muted);
-  font-size: 0.78rem;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-
-.gender-split-verdict {
-  font-family: var(--font-display);
-  font-size: 1.05rem;
-  font-weight: 700;
-  line-height: 1.2;
-}
-
-.gender-split-verdict.is-neutral {
-  color: var(--muted);
-}
 
 .gender-takeaways {
   display: grid;
@@ -4017,6 +3988,9 @@ select:focus {
 .gender-lean {
   display: grid;
   gap: 0.5rem;
+}
+
+.gender-lean.is-players {
   border-top: 2px solid var(--line);
   padding-top: 1rem;
 }
@@ -4040,11 +4014,19 @@ select:focus {
 }
 
 .gender-lean-axis-labels {
+  position: relative;
   display: flex;
   justify-content: space-between;
   color: var(--quiet);
   font-size: 0.72rem;
   font-weight: 750;
+}
+
+.gender-lean-axis-mid {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
 }
 
 .gender-lean-list {
@@ -4058,10 +4040,6 @@ select:focus {
   border-radius: 6px;
   padding: 0.2rem 0.3rem;
   font-size: 0.85rem;
-}
-
-.gender-lean-row.is-hover {
-  background: var(--surface-2);
 }
 
 .gender-lean-name {
@@ -4085,6 +4063,46 @@ select:focus {
   bottom: 0;
   left: 50%;
   border-left: 1px solid var(--line);
+}
+
+/* Player rows are packed tight: one line of plot, label and detail sit close together. */
+.gender-lean.is-players .gender-lean-list {
+  gap: 0;
+}
+
+.gender-lean.is-players .gender-lean-row {
+  padding: 0.05rem 0.3rem;
+}
+
+.gender-lean.is-players .gender-lean-plot {
+  height: 1.1rem;
+}
+
+.gender-lean.is-players .gender-lean-value {
+  gap: 0;
+  line-height: 1.15;
+}
+
+.gender-lean.is-players .gender-lean-value strong {
+  font-size: 0.8rem;
+}
+
+.gender-lean.is-players .gender-lean-value .muted {
+  font-size: 0.7rem;
+}
+
+.gender-lean-row.is-group {
+  background: var(--surface-2);
+  padding: 0.45rem 0.3rem;
+  font-size: 0.92rem;
+}
+
+.gender-lean-row.is-group .gender-lean-plot {
+  height: 1.8rem;
+}
+
+.gender-lean-row.is-group .gender-lean-stem {
+  height: 4px;
 }
 
 .gender-lean-stem {
@@ -4111,12 +4129,27 @@ select:focus {
 .gender-lean-dot.is-boys { background: var(--boys); }
 .gender-lean-dot.is-girls { background: var(--girls); }
 
+.gender-lean-dot.is-arrow-left,
+.gender-lean-dot.is-arrow-right {
+  width: 0.75rem;
+  height: 0.85rem;
+  border: 0;
+  border-radius: 0;
+}
+
+/* Centred on the value, just like the dot it replaces. */
+.gender-lean-dot.is-arrow-right {
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+
+.gender-lean-dot.is-arrow-left {
+  clip-path: polygon(100% 0, 0 50%, 100% 100%);
+}
+
 .gender-lean-value {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
   min-width: 0;
-  align-items: baseline;
-  gap: 0.1rem 0.45rem;
+  gap: 0.1rem;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -4127,14 +4160,9 @@ select:focus {
 }
 
 @media (max-width: 640px) {
-  .gender-split-row {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0.4rem;
-  }
-
   .gender-lean-axis,
   .gender-lean-row {
-    grid-template-columns: 6.5rem minmax(0, 1fr) 5.2rem;
+    grid-template-columns: 6.5rem minmax(0, 1fr) 6.5rem;
     gap: 0.5rem;
   }
 
@@ -4332,79 +4360,60 @@ select:focus {
   min-width: 0;
 }
 
-.partner-legend-dot {
-  display: inline-block;
-  width: 0.7rem;
-  height: 0.7rem;
-  border-radius: 999px;
-}
-
-.partner-legend-dot.is-actual {
-  border: 2px solid var(--partner-actual);
-  background: var(--surface);
-}
-
-.partner-legend-dot.is-without {
-  background: var(--ink);
-}
-
-.partner-legend-axis {
-  color: var(--quiet);
-}
-
 .partner-groups {
   display: grid;
-  gap: 0.9rem;
+  gap: 0.45rem;
 }
 
+/* Each couple is one tinted block, so the two partners read as a pair without a title. */
 .partner-group {
   display: grid;
-  gap: 0.35rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  padding: 0.15rem 0.2rem;
 }
 
-.partner-group h3 {
+.partner-row-name {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem;
-  font-size: 0.95rem;
+  gap: 0.4rem;
+  min-width: 0;
 }
 
-.partner-group.is-honorary {
-  border-top: 2px dashed var(--line);
-  padding-top: 0.9rem;
+.partner-groups > .partner-honorary-tag {
+  justify-self: start;
+  margin: 0.6rem 0 -0.15rem;
 }
 
 .partner-honorary-tag {
+  flex: none;
+  white-space: nowrap;
   border: 2px solid var(--lemon);
   border-radius: 999px;
   background: var(--lemon-soft);
   color: #6d5900;
   font-family: var(--font-mono);
-  font-size: 0.65rem;
+  font-size: 0.58rem;
   font-weight: 800;
-  padding: 0.05rem 0.5rem;
+  padding: 0 0.4rem;
   text-transform: uppercase;
 }
 
 .partner-group ul {
   display: grid;
-  gap: 0.2rem;
+  gap: 0;
   padding: 0;
   list-style: none;
 }
 
 .partner-row {
   display: grid;
-  grid-template-columns: 11rem minmax(0, 1fr) 13rem;
+  grid-template-columns: 11rem minmax(0, 1fr) 17rem;
   align-items: center;
   gap: 0.9rem;
   border-radius: 6px;
   padding: 0.3rem;
-}
-
-.partner-row:hover {
-  background: var(--surface-2);
 }
 
 .partner-row-label,
@@ -4430,6 +4439,13 @@ select:focus {
   font-size: 0.74rem;
 }
 
+/* One line each; the longest name still fits, anything longer trims rather than wraps. */
+.partner-row-value span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .partner-row-value strong {
   font-size: 0.88rem;
   font-variant-numeric: tabular-nums;
@@ -4446,14 +4462,17 @@ select:focus {
   top: 50%;
   right: 0;
   left: 0;
-  border-top: 1px solid var(--line);
+  height: 1px;
+  background: var(--line);
+  /* Centred on the same line as the arrow and dots, which all centre on top: 50%. */
+  transform: translateY(-50%);
 }
 
 .partner-arrow {
   --arrow: var(--ink);
   position: absolute;
   top: 50%;
-  z-index: 3;
+  z-index: 1;
   height: 3px;
   background: var(--arrow);
   transform: translateY(-50%);
@@ -4468,14 +4487,15 @@ select:focus {
   transform: translateY(-50%);
 }
 
+/* The head is centred on the new finish, just like the dot it replaces. */
 .partner-arrow.points-right::after {
-  right: -7px;
-  border-left: 9px solid var(--arrow);
+  right: -5px;
+  border-left: 10px solid var(--arrow);
 }
 
 .partner-arrow.points-left::after {
-  left: -7px;
-  border-right: 9px solid var(--arrow);
+  left: -5px;
+  border-right: 10px solid var(--arrow);
 }
 
 .partner-row.is-down .partner-arrow { --arrow: var(--partner-down); }
@@ -4491,23 +4511,20 @@ select:focus {
 }
 
 .partner-dot.is-actual {
-  z-index: 1;
+  z-index: 2;
   border: 2px solid var(--partner-actual);
   background: var(--surface);
 }
 
 .partner-dot.is-without {
-  z-index: 2;
+  z-index: 3;
   border: 2px solid var(--surface);
   background: var(--ink);
 }
 
-.partner-row.is-down .partner-dot.is-without { background: var(--partner-down); }
-.partner-row.is-up .partner-dot.is-without { background: var(--partner-up); }
-
 .partner-row.is-same .partner-dot.is-without {
-  width: 0.45rem;
-  height: 0.45rem;
+  width: 0.6rem;
+  height: 0.6rem;
 }
 
 @media (max-width: 640px) {
@@ -4617,18 +4634,52 @@ select:focus {
 }
 
 .top-songs-stars {
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 0.2rem;
+}
+
+.top-songs-glint {
+  fill: #ffffff;
+  stroke: none;
+}
+
+.top-songs-stars .top-songs-star {
+  flex: none;
+}
+
+/* Up to three columns, each wide enough to keep a player's whole row of stars on one line. */
+.top-songs .goose-eggs-tally ul {
+  columns: 3 17rem;
+}
+
+.top-songs .goose-eggs-tally li {
+  grid-template-columns: 6.5rem minmax(0, 1fr);
 }
 
 .top-songs-star {
   width: 1.05rem;
   height: 1.05rem;
-  fill: #9297a1;
-  stroke: rgb(0 0 0 / 30%);
+  fill: #b3b8c1;
+  stroke: rgb(0 0 0 / 25%);
   stroke-width: 1;
   stroke-linejoin: round;
 }
+
+/* Diamond (9 points): a faceted gem, the same size as the other stars. */
+.top-songs-gem {
+  stroke: none;
+  overflow: visible;
+}
+
+.top-songs-gem .gem-outline { fill: #8edbf5; stroke: #0a2b3f; stroke-width: 1.2; stroke-linejoin: round; }
+.top-songs-gem .gem-crown-left { fill: #e4f8ff; }
+.top-songs-gem .gem-crown-mid { fill: #ffffff; }
+.top-songs-gem .gem-crown-right { fill: #7fd3f4; }
+.top-songs-gem .gem-pavilion-left { fill: #a9e8ff; }
+.top-songs-gem .gem-pavilion-mid { fill: #4fb6e3; }
+.top-songs-gem .gem-pavilion-right { fill: #22719c; }
+.top-songs-gem path:not(.gem-outline) { stroke: #2f7fa8; stroke-width: 0.35; stroke-linejoin: round; }
+
 
 /* Compact song lists shared by Goose eggs and Top songs */
 
@@ -4676,7 +4727,7 @@ select:focus {
   border-top: 2px solid var(--line);
 }
 
-.song-row:hover {
+.song-row.is-expandable:hover {
   background: var(--surface-2);
 }
 
@@ -4705,6 +4756,91 @@ select:focus {
 }
 
 .song-row-round {
+  font-size: 0.75rem;
+}
+
+.song-row.is-expandable {
+  cursor: pointer;
+}
+
+.song-row.is-expandable:focus-visible {
+  outline: 2px solid var(--grape);
+  outline-offset: -2px;
+}
+
+.song-row.is-open {
+  background: var(--surface-2);
+}
+
+/* Voters for an opened top song: one compact row each, under the song title. */
+.song-row-voters {
+  grid-column: 2 / -1;
+  display: grid;
+  gap: 0.2rem;
+  width: min(100%, 17rem);
+  margin: 0.35rem 0 0.25rem;
+  cursor: default;
+}
+
+.song-row-voters-label {
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.song-row-voters ul {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Same size as the song rows; alternating tints so each name reads across to its points. */
+.song-row-voters li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.2rem 0.45rem 0.2rem 0.3rem;
+  border-radius: 4px;
+  font-size: 0.82rem;
+  line-height: 1.3;
+}
+
+.song-row-voters .avatar {
+  width: 1.3rem;
+  height: 1.3rem;
+}
+
+.song-row-voters li:nth-child(odd) {
+  background: var(--pink-soft);
+}
+
+.song-row-voters li:nth-child(even) {
+  background: var(--surface-2);
+}
+
+.song-row-voter-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 700;
+}
+
+.song-row-voter-points {
+  color: var(--pink);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.top-songs-hint {
+  margin: 0;
   font-size: 0.75rem;
 }
 
@@ -4784,9 +4920,15 @@ select:focus {
   border-radius: 4px;
 }
 
+/* The legend starts where the bars do: past the 10rem name column and its gap. */
+.ballot-styles > .gender-legend {
+  padding-left: calc(10rem + 0.75rem);
+}
+
 .ballot-league {
   display: grid;
-  grid-template-columns: 10rem minmax(0, 1fr);
+  /* Same columns as .ballot-player, so the league bar spans exactly the per-player bars. */
+  grid-template-columns: 10rem minmax(0, 1fr) 1.6rem;
   align-items: center;
   gap: 0.75rem;
 }
@@ -4843,6 +4985,51 @@ select:focus {
   font-size: 0.95rem;
 }
 
+.song-row.all-in-row {
+  grid-template-columns: 14rem minmax(0, 1fr) 13rem;
+}
+
+/* Voter names sit in a fixed-width slot so "put all N on" lines up on every row. */
+.all-in-voter {
+  display: grid;
+  grid-template-columns: 8.5rem auto;
+  align-items: baseline;
+  gap: 0.35rem;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.all-in-voter .ballot-voter {
+  justify-self: start;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.all-in-submitter {
+  color: var(--quiet);
+  font-weight: 600;
+}
+
+@media (max-width: 640px) {
+  .song-row.all-in-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .song-row.all-in-row .song-row-round {
+    grid-column: auto;
+  }
+}
+
+.ballot-voter {
+  display: inline-block;
+  padding: 0 0.45rem;
+  border-radius: 999px;
+  background: var(--pink-soft);
+  color: var(--ink);
+  font-weight: 800;
+}
+
 @media (max-width: 560px) {
   .ballot-league,
   .ballot-player {
@@ -4851,6 +5038,10 @@ select:focus {
 
   .ballot-league {
     grid-template-columns: 6.5rem minmax(0, 1fr);
+  }
+
+  .ballot-styles > .gender-legend {
+    padding-left: calc(6.5rem + 0.75rem);
   }
 }
 
@@ -5011,8 +5202,9 @@ select:focus {
 }
 
 .season-playlist-link {
-  display: grid;
-  gap: 0.1rem;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
   min-width: 13rem;
   border: 2px solid var(--pink);
   background: var(--pink-soft);
@@ -5028,10 +5220,57 @@ select:focus {
   box-shadow: 3px 3px 0 var(--line);
 }
 
-.season-playlist-link span {
+.season-playlist-text {
+  display: grid;
+  gap: 0.1rem;
+}
+
+.season-playlist-text span {
   color: var(--muted);
   font-size: 0.8rem;
   font-weight: 700;
+}
+
+.season-playlist-icon {
+  flex: none;
+  width: 2rem;
+  height: 2rem;
+}
+
+.season-playlist-icon.is-record {
+  fill: var(--ink);
+}
+
+.season-playlist-icon.is-record .season-playlist-icon-groove {
+  fill: none;
+  stroke: #5c4a66;
+  stroke-width: 0.8;
+}
+
+.season-playlist-icon.is-record .season-playlist-icon-label {
+  fill: var(--pink);
+}
+
+.season-playlist-icon.is-record .season-playlist-icon-hole {
+  fill: var(--pink-soft);
+}
+
+.season-playlist-icon.is-egg {
+  fill: #fbf3e2;
+  stroke: #c9b689;
+  stroke-width: 1.5;
+}
+
+.season-playlist-icon.is-egg .season-playlist-icon-shine {
+  fill: #ffffff;
+  stroke: none;
+}
+
+.season-playlist-icon.is-star {
+  fill: #efb625;
+  stroke: #bd8311;
+  stroke-width: 0.9;
+  stroke-linejoin: round;
 }
 
 .season-playlists-missing summary {
@@ -5052,7 +5291,7 @@ select:focus {
 }
 
 .taste-player {
-  grid-template-columns: 10rem minmax(0, 1fr) 2.4rem;
+  grid-template-columns: 0.6rem 10rem minmax(0, 1fr) 2.4rem;
 }
 
 .taste-match-who {
@@ -5083,11 +5322,75 @@ select:focus {
   font-weight: 650;
 }
 
+/* Joins two rows whose players picked each other. Each row draws half the bracket,
+   reaching into the list's 0.3rem row gap so the halves meet. */
+.taste-bracket {
+  position: relative;
+  align-self: stretch;
+}
+
+.taste-bracket.is-top::before,
+.taste-bracket.is-bottom::before {
+  content: '';
+  position: absolute;
+  right: -0.35rem;
+  left: 0.1rem;
+  border-left: 2px solid var(--ballot-split);
+}
+
+.taste-bracket.is-top::before {
+  top: 50%;
+  bottom: -0.15rem;
+  border-top: 2px solid var(--ballot-split);
+  border-top-left-radius: 5px;
+}
+
+.taste-bracket.is-bottom::before {
+  top: -0.15rem;
+  bottom: 50%;
+  border-bottom: 2px solid var(--ballot-split);
+  border-bottom-left-radius: 5px;
+}
+
+/* A heart where the two halves meet, centred on the bracket's spine. */
+.taste-bracket.is-top::after {
+  content: '♥';
+  position: absolute;
+  bottom: -0.15rem;
+  left: calc(0.1rem + 1px);
+  z-index: 1;
+  color: var(--ballot-split);
+  font-size: 0.85rem;
+  line-height: 1;
+  /* A ring of the card colour around the heart, so the bracket line stops short of it. */
+  text-shadow:
+    2px 0 var(--surface), -2px 0 var(--surface), 0 2px var(--surface), 0 -2px var(--surface),
+    1.5px 1.5px var(--surface), -1.5px 1.5px var(--surface), 1.5px -1.5px var(--surface), -1.5px -1.5px var(--surface);
+  transform: translate(-50%, 50%);
+}
+
+/* Opposites swap the pink for black: bars, bracket and heart alike. */
+.taste-match.is-farthest {
+  --ballot-split: var(--ink);
+}
 
 @media (max-width: 560px) {
   .taste-player {
-    grid-template-columns: 6.5rem minmax(0, 1fr) 2.2rem;
+    grid-template-columns: 0.6rem 6.5rem minmax(0, 1fr) 2.2rem;
   }
+}
+
+/* Superlatives reuse the badge grid; the award name leads in the display face. */
+.superlative-title {
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.retro-badge.superlative.is-winner {
+  background: linear-gradient(110deg, #fbe3a0 0%, #fff7dc 24%, #f8dc8a 42%, #fff4d0 60%, #f5d47a 80%, #fbe6a8 100%);
+  box-shadow: inset 0 0 0 1px rgb(200 150 40 / 40%);
 }
 
 .retro-badges {
@@ -5160,16 +5463,19 @@ select:focus {
   display: grid;
   grid-template-columns: 10.5rem minmax(0, 1fr) minmax(0, 1fr);
   align-items: center;
-  gap: 0.4rem 0.9rem;
+  gap: 0.25rem 0.9rem;
 }
 
 .speed-who {
-  display: grid;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
   min-width: 0;
   line-height: 1.2;
 }
 
 .speed-name {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -5182,6 +5488,8 @@ select:focus {
 }
 
 .speed-usual.is-late {
+  flex: none;
+  white-space: nowrap;
   color: var(--danger);
   font-weight: 750;
 }
@@ -5226,7 +5534,7 @@ select:focus {
 /* Three equal days (80% of the track), then the late zone (20%). */
 .speed-track {
   position: relative;
-  height: 1.5rem;
+  height: 1.1rem;
   border-radius: 4px;
   background:
     linear-gradient(to right, transparent calc(26.667% - 1px), var(--line) calc(26.667% - 1px) 26.667%, transparent 26.667%),
@@ -5245,38 +5553,32 @@ select:focus {
   opacity: 0.6;
 }
 
-.speed-dot {
+/* The middle half of a player's rounds, and their usual time as a dot. */
+.speed-band {
   position: absolute;
   top: 50%;
-  width: 0.6rem;
-  height: 0.6rem;
-  border: 1.5px solid var(--surface);
-  border-radius: 50%;
-  transform: translate(-50%, -50%);
-  opacity: 0.45;
+  height: 0.5rem;
+  min-width: 4px;
+  border-radius: 999px;
+  transform: translateY(-50%);
+  opacity: 0.4;
 }
-
-.speed-dot:hover {
-  z-index: 2;
-  opacity: 1;
-  transform: translate(-50%, -50%) scale(1.5);
-}
-
-.speed-track.is-submission .speed-dot,
-.speed-track.is-submission .speed-median { background: var(--speed-submission); }
-.speed-track.is-ballot .speed-dot,
-.speed-track.is-ballot .speed-median { background: var(--speed-ballot); }
 
 .speed-median {
   position: absolute;
-  top: -0.15rem;
-  bottom: -0.15rem;
-  width: 4px;
-  border-radius: 2px;
-  box-shadow: 0 0 0 1.5px var(--ink);
-  transform: translateX(-50%);
+  top: 50%;
+  width: 0.7rem;
+  height: 0.7rem;
+  border: 2px solid var(--surface);
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
   pointer-events: none;
 }
+
+.speed-track.is-submission .speed-band,
+.speed-track.is-submission .speed-median { background: var(--speed-submission); }
+.speed-track.is-ballot .speed-band,
+.speed-track.is-ballot .speed-median { background: var(--speed-ballot); }
 
 @media (max-width: 560px) {
   .speed-row {
@@ -5310,95 +5612,132 @@ select:focus {
 
 .best-comments-list {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(19rem, 1fr));
-  gap: 0.4rem;
+  gap: 0.5rem;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.best-comments-list > li {
-  display: grid;
-  min-width: 0;
-}
-
 .best-comment {
   display: grid;
-  grid-template-columns: 1.1rem minmax(0, 1fr) auto;
-  align-items: start;
+  gap: 0.35rem;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  padding: 0.5rem 0.65rem;
+}
+
+.best-comment-context {
+  display: flex;
   gap: 0.45rem;
-  border: 2px solid var(--line);
-  border-radius: 8px;
-  padding: 0.4rem 0.55rem;
+  color: var(--quiet);
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  text-transform: uppercase;
 }
 
 .best-comment-rank {
-  font-family: var(--font-display);
-  font-size: 0.85rem;
+  color: var(--pink);
   font-weight: 700;
-  line-height: 1.5rem;
-  color: var(--muted);
-  text-align: center;
 }
 
-.best-comment-body {
-  display: grid;
-  gap: 0.15rem;
-  min-width: 0;
-}
-
-.best-comment-head {
+.best-comment-song {
   display: flex;
   align-items: center;
-  gap: 0.3rem;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  flex-wrap: wrap;
   min-width: 0;
+}
+
+.best-comment-song-copy {
+  min-width: 0;
+}
+
+.best-comment-song h4 {
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  line-height: 1.15;
+}
+
+.best-comment-song .appreciation-byline {
+  margin-top: 0;
+}
+
+.best-comment-song .appreciation-byline strong {
+  font-size: 0.82rem;
+}
+
+.best-comment-song .appreciation-byline span {
+  font-size: 0.74rem;
+}
+
+.best-comment-submitter {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.best-comment-note {
+  margin-top: 0;
+  padding: 0.3rem 0.55rem;
+  font-size: 0.8rem;
+  line-height: 1.35;
+}
+
+.best-comment-thread {
+  gap: 0.1rem;
+  margin: 0;
+  padding: 0;
+}
+
+.best-comment-thread .comment {
+  gap: 0.35rem;
+  border-radius: 6px;
+  padding: 0.15rem 0.3rem;
+}
+
+.best-comment-thread .avatar {
+  width: 1.2rem;
+  height: 1.2rem;
+}
+
+.best-comment-submitter .avatar {
+  width: 1.2rem;
+  height: 1.2rem;
+  font-size: 0.5rem;
+}
+
+.best-comment-thread .comment strong {
   font-size: 0.78rem;
 }
 
-.best-comment-head strong {
-  white-space: nowrap;
+.best-comment-thread .comment p {
+  font-size: 0.82rem;
+  line-height: 1.3;
 }
 
-.best-comment-where {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 0.7rem;
+/* The featured comment: a pale gold with a soft diagonal sheen and a thin gold edge. */
+.best-comment-thread .comment.is-linked {
+  background: linear-gradient(115deg, #fff8e1 0%, #fff3cf 38%, #fffdf5 52%, #fff1c7 70%, #fff7df 100%);
+  box-shadow: inset 0 0 0 1px rgb(224 178 48 / 45%);
 }
 
-.best-comment-body p {
-  margin: 0;
-  font-size: 0.84rem;
-  line-height: 1.35;
-  overflow-wrap: anywhere;
-}
-
-.best-comment-gif {
+.best-comment-thread .comment-gif {
   width: auto;
   max-width: 100%;
   max-height: 6rem;
-  margin-top: 0.15rem;
+  margin-top: 0.2rem;
 }
 
-.best-comment-likes {
-  font-size: 0.8rem;
-  line-height: 1.5rem;
-  color: var(--pink);
-  font-weight: 850;
-  white-space: nowrap;
-}
-
-.best-comment {
-  color: inherit;
-  text-decoration: none;
-  transition: border-color 0.15s ease, background-color 0.15s ease;
-}
-
-.best-comment:hover,
-.best-comment:focus-visible {
-  border-color: var(--pink);
-  background: var(--surface-2);
+.best-comment-like {
+  margin-left: 0.45rem;
+  vertical-align: middle;
+  cursor: default;
+  font-size: 0.68rem;
 }
 
 .comment {
@@ -5426,156 +5765,265 @@ select:focus {
   gap: 0.3rem;
 }
 
+/* Back-to-back bars: comments grow left from the names, likes grow right. Each side has
+   its own scale, and each number sits at its bar's outer tip. */
 .activity-row {
   display: grid;
-  grid-template-columns: 9rem minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) 9rem minmax(0, 1fr);
   align-items: center;
-  gap: 0.9rem;
+  gap: 0.6rem;
   font-size: 0.85rem;
 }
 
 .activity-head span {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
   font-size: 0.68rem;
   font-weight: 750;
   color: var(--muted);
   text-transform: uppercase;
 }
 
+.activity-head-left {
+  justify-content: flex-end;
+}
+
+.activity-swatch {
+  display: inline-block;
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 3px;
+}
+
+.activity-swatch.is-comments,
+.activity-side.is-comments .activity-fill { background: var(--aqua); }
+.activity-swatch.is-likes,
+.activity-side.is-likes .activity-fill { background: var(--pink); }
+
 .activity-name {
+  overflow: hidden;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 750;
+}
+
+.activity-side {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: 0;
+  height: 1.1rem;
+}
+
+.activity-side.is-comments {
+  flex-direction: row-reverse;
+}
+
+.activity-fill {
+  display: block;
+  flex: none;
+  height: 100%;
+  min-width: 2px;
+}
+
+/* Rounded only at the data end, square where the bar meets the names. */
+.activity-side.is-comments .activity-fill { border-radius: 4px 0 0 4px; }
+.activity-side.is-likes .activity-fill { border-radius: 0 4px 4px 0; }
+
+.activity-value {
+  flex: none;
+  color: var(--ink);
+  font-size: 0.8rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 560px) {
+  .activity-row {
+    grid-template-columns: minmax(0, 1fr) 5.5rem minmax(0, 1fr);
+    gap: 0.4rem;
+  }
+}
+
+/* Crowd pleasers: two small multiples side by side, each on its own scale. Likes received
+   is a count, so a bar; likes per comment is a rate, so a lollipop, to keep them apart. */
+.reception-row {
+  display: grid;
+  grid-template-columns: 9rem minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 0.75rem;
+  font-size: 0.85rem;
+}
+
+.reception-name {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   font-weight: 750;
 }
 
-.activity-cell {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 2.2rem;
+.reception-rate {
+  display: flex;
   align-items: center;
-  gap: 0.4rem;
+  min-width: 0;
+  height: 1.1rem;
 }
 
-.activity-track {
-  height: 1rem;
-  border-radius: 4px;
-  background: var(--surface-2);
-  overflow: hidden;
-}
-
-.activity-fill {
+.reception-stem {
   display: block;
-  height: 100%;
-  border-radius: 4px;
+  flex: none;
+  height: 2px;
+  background: var(--pink);
 }
 
-.activity-fill.is-comments { background: var(--aqua); }
-.activity-fill.is-likes { background: var(--pink); }
+.reception-dot {
+  flex: none;
+  width: 0.65rem;
+  height: 0.65rem;
+  margin: 0 0.35rem 0 -0.1rem;
+  border-radius: 999px;
+  background: var(--pink);
+}
 
-.activity-value {
-  font-weight: 800;
+.reception-rate.is-unranked {
+  color: var(--quiet);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+/* clare's ears: fewest points first, in a bleeding red. */
+.ears-row {
+  display: grid;
+  grid-template-columns: 9rem minmax(0, 1fr) 8rem;
+  align-items: center;
+  gap: 0.75rem;
+  font-size: 0.85rem;
+}
+
+/* The winner's whole row wears the same polished gold as the never-late names. */
+.ears-row.is-winner {
+  border-radius: 6px;
+  padding: 0.25rem 0.4rem;
+  margin: 0 -0.4rem;
+  background: linear-gradient(110deg, #fbe3a0 0%, #fff7dc 24%, #f8dc8a 42%, #fff4d0 60%, #f5d47a 80%, #fbe6a8 100%);
+  box-shadow: inset 0 0 0 1px rgb(200 150 40 / 40%);
+}
+
+.ears .reception-stem,
+.ears .reception-dot {
+  background: #d63a3a;
+}
+
+.ears-detail {
+  font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
   text-align: right;
+  white-space: nowrap;
 }
 
 @media (max-width: 560px) {
-  .activity-row {
+  .ears-row {
+    grid-template-columns: 5.5rem minmax(0, 1fr) 6.5rem;
+    gap: 0.5rem;
+  }
+}
+
+@media (max-width: 560px) {
+  .reception-row {
     grid-template-columns: 5.5rem minmax(0, 1fr) minmax(0, 1fr);
     gap: 0.5rem;
   }
 }
 
 
-.love {
-  --love-give: var(--pink);
-  --love-back: var(--quiet);
+/* Win trading / Unrequited love: one tinted block per pair, one line per direction. */
+.mirror {
   display: grid;
-  gap: 0.8rem;
+  gap: 0.35rem;
   min-width: 0;
 }
 
-.love-note {
-  margin: 0;
-  font-size: 0.8rem;
-}
-
-.love-list {
+.pair-list {
   display: grid;
-  gap: 0.55rem;
+  gap: 0.4rem;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.love-row {
-  display: grid;
-  grid-template-columns: minmax(0, 15rem) minmax(0, 1fr) minmax(0, 1fr);
-  grid-template-areas:
-    "names give back"
-    "names detail detail";
-  align-items: center;
-  gap: 0.15rem 0.75rem;
-  font-size: 0.85rem;
-}
-
-.love-names { grid-area: names; min-width: 0; overflow-wrap: anywhere; }
-.love-dir.is-first { grid-area: give; }
-.love-dir.is-second { grid-area: back; }
-.love-detail { grid-area: detail; font-size: 0.72rem; }
-
-.love-dir {
+.pair-block {
   display: grid;
   gap: 0.1rem;
-  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  padding: 0.3rem 0.55rem;
 }
 
-.love-dir-label {
+.pair-line {
+  display: grid;
+  grid-template-columns: 8.5rem 1rem 8.5rem minmax(0, 1fr) 3.6rem;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.84rem;
+}
+
+.pair-from,
+.pair-to {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 0.66rem;
-  font-weight: 750;
+}
+
+.pair-from {
+  font-weight: 800;
+  text-align: right;
+}
+
+.pair-to {
   color: var(--muted);
-  text-transform: uppercase;
+  font-weight: 650;
 }
 
-.love-bar {
-  position: relative;
-  display: block;
-  height: 1.1rem;
-  border-radius: 4px;
-  background: var(--surface-2);
+.pair-arrow {
+  color: var(--muted);
+  text-align: center;
 }
 
-.love-bar-fill {
+.pair-track {
+  height: 0.75rem;
+}
+
+.pair-bar {
   display: block;
   height: 100%;
-  border-radius: 4px;
+  min-width: 2px;
+  border-radius: 0 4px 4px 0;
 }
 
-.love-bar-fill.is-give { background: var(--love-give); }
-.love-bar-fill.is-back { background: var(--love-back); }
+.pair-line.is-give .pair-bar { background: var(--pink); }
+.pair-line.is-back .pair-bar { background: var(--quiet); }
 
-.love-num {
-  position: absolute;
-  top: 50%;
-  transform: translateY(-50%);
-  font-size: 0.72rem;
+.pair-points {
   font-weight: 800;
   font-variant-numeric: tabular-nums;
-  line-height: 1;
-}
-
-.love-num.is-inside {
-  color: #fff;
+  text-align: right;
+  white-space: nowrap;
 }
 
 @media (max-width: 560px) {
-  .love-row {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    grid-template-areas:
-      "names names"
-      "give back"
-      "detail detail";
+  .pair-line {
+    grid-template-columns: minmax(0, 1fr) 0.8rem minmax(0, 1fr) 3.2rem;
+    gap: 0.3rem;
+    font-size: 0.78rem;
+  }
+
+  .pair-track {
+    grid-column: 1 / -1;
+    grid-row: 2;
   }
 }
 
@@ -5590,9 +6038,10 @@ select:focus {
   gap: 0.4rem;
 }
 
+/* Buckets and the words-per-song rows share columns, so every bar starts and ends together. */
 .note-bucket {
   display: grid;
-  grid-template-columns: 8rem minmax(0, 1fr) 3.5rem;
+  grid-template-columns: 9rem minmax(0, 1fr) 3.5rem 8.5rem;
   align-items: center;
   gap: 0.75rem;
   font-size: 0.85rem;
@@ -5657,7 +6106,7 @@ select:focus {
 
 .note-habit {
   display: grid;
-  grid-template-columns: 9rem minmax(0, 1fr) 2rem 8.5rem;
+  grid-template-columns: 9rem minmax(0, 1fr) 3.5rem 8.5rem;
   align-items: center;
   gap: 0.75rem;
   font-size: 0.85rem;
@@ -5695,8 +6144,9 @@ select:focus {
 }
 
 @media (max-width: 560px) {
+  .note-bucket,
   .note-habit {
-    grid-template-columns: 6.5rem minmax(0, 1fr) 2rem;
+    grid-template-columns: 6.5rem minmax(0, 1fr) 3.5rem;
   }
 
   .note-habit-summary {
@@ -5719,7 +6169,7 @@ select:focus {
 
 .bandwagon-row {
   display: grid;
-  grid-template-columns: 9rem minmax(0, 1fr) 4.5rem;
+  grid-template-columns: 9rem minmax(0, 1fr);
   align-items: center;
   gap: 0.75rem;
   font-size: 0.85rem;
@@ -5730,10 +6180,6 @@ select:focus {
   font-weight: 750;
   color: var(--muted);
   text-transform: uppercase;
-}
-
-.bandwagon-head > span:last-child {
-  text-align: right;
 }
 
 .bandwagon-axis {
@@ -5795,19 +6241,70 @@ select:focus {
   line-height: 1;
 }
 
-.bandwagon-wins {
-  font-size: 0.78rem;
-  font-variant-numeric: tabular-nums;
-  text-align: right;
-}
-
 @media (max-width: 560px) {
   .bandwagon-row {
-    grid-template-columns: 5.5rem minmax(0, 1fr) 2.6rem;
+    grid-template-columns: 5.5rem minmax(0, 1fr);
     gap: 0.5rem;
   }
+}
 
-  .bandwagon-head > span:last-child {
-    font-size: 0.6rem;
-  }
+/* Never-late names: a polished gold pill behind the name; the text keeps its normal ink. */
+.speed-name.is-gold,
+.speed-gold-name {
+  display: inline-block;
+  padding: 0.12rem 0.45rem 0.1rem;
+  border-radius: 999px;
+  background: linear-gradient(110deg, #fbe3a0 0%, #fff7dc 24%, #f8dc8a 42%, #fff4d0 60%, #f5d47a 80%, #fbe6a8 100%);
+  box-shadow: inset 0 0 0 1px rgb(200 150 40 / 40%);
+  color: var(--ink);
+  line-height: 1.2;
+  vertical-align: middle;
+}
+
+/* In the rows, pull the pill left by its own padding so the name text lines up with
+   everyone else's and the gold spills into the gutter instead. */
+.speed-name.is-gold {
+  margin-left: -0.45rem;
+}
+
+/* 4+ lates: a filled red badge with an alarm clock, in the rows and the bullet. */
+.speed-late-badge {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0.08rem 0.4rem 0.08rem 0.3rem;
+  border-radius: 999px;
+  background: var(--danger);
+  color: #ffffff;
+  font-size: 0.7rem;
+  font-weight: 800;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.speed-late-clock {
+  flex: none;
+  width: 0.85rem;
+  height: 0.85rem;
+  stroke: currentColor;
+  vertical-align: -0.12em;
+}
+
+.gender-takeaways .speed-late-clock {
+  width: 1rem;
+  height: 1rem;
+  color: var(--danger);
+}
+
+.speed-late-name {
+  color: var(--danger);
+}
+
+.speed-star {
+  flex: none;
+  width: 1.15rem;
+  height: 1.15rem;
+  vertical-align: -0.2em;
+  filter: drop-shadow(0 1px 0 rgb(122 82 8 / 30%));
 }

@@ -1,13 +1,12 @@
 import { useMemo } from 'react'
-import { Link } from 'react-router-dom'
 import Avatar from '../../components/Avatar.jsx'
-import { buildBestComments } from '../../lib/retro.js'
+import { BEST_COMMENT_MIN_LIKES, buildBestComments } from '../../lib/retro.js'
 
 export default function BestComments({ data, settings }) {
   const model = useMemo(() => buildBestComments(data, settings), [data, settings])
   const { comments } = model
 
-  if (comments.length === 0) return <p className="muted">No liked comments yet.</p>
+  if (comments.length === 0) return <p className="muted">No comment has {BEST_COMMENT_MIN_LIKES} likes yet.</p>
 
   return (
     <div className="best-comments">
@@ -21,45 +20,73 @@ export default function BestComments({ data, settings }) {
       </p>
 
       <ol className="best-comments-list">
-        {comments.map((comment, index) => (
-          <li key={comment.id}>
-            <Link
-              className="best-comment"
-              to={comment.song ? `/rounds/${comment.round.id}#comment-${comment.id}` : `/rounds/${comment.round.id}`}
-            >
-            <span className="best-comment-rank">{index + 1}</span>
-            <div className="best-comment-body">
-              <div className="best-comment-head">
-                <Avatar player={comment.author} size="xs" />
-                <strong>{comment.author.name}</strong>
-                <span className="muted best-comment-where">
-                  {comment.song
-                    ? <>on “{comment.song.title}”{comment.songSubmitter ? ` (${comment.songSubmitter.name})` : ''}</>
-                    : 'in the round thread'}
-                  {' · '}R{comment.round.number} {comment.round.theme_name}
-                </span>
+        {comments.map((comment, index) => {
+          const note = comment.song?.submitter_note?.trim()
+          return (
+            <li key={comment.id} className="best-comment">
+              <div className="best-comment-context">
+                <span className="best-comment-rank">#{index + 1}</span>
+                <span>R{comment.round.number} · {comment.round.theme_name}</span>
               </div>
-              {comment.body && <p>{comment.body}</p>}
-              {comment.gif_url && (
-                <img
-                  className="comment-gif best-comment-gif"
-                  src={comment.gif_preview_url || comment.gif_url}
-                  alt={comment.body ? `GIF attached to comment: ${comment.body}` : 'GIF comment'}
-                  decoding="async"
-                  loading="lazy"
-                />
+
+              {comment.song ? (
+                <header className="best-comment-song">
+                  <div className="best-comment-song-copy">
+                    <h4>{comment.song.title}</h4>
+                    <p className="appreciation-byline">
+                      <strong>{comment.song.artist}</strong>
+                      {comment.song.album && <span>from {comment.song.album}</span>}
+                    </p>
+                  </div>
+                  {comment.songSubmitter && (
+                    <span className="appreciation-submitter best-comment-submitter">
+                      <Avatar player={comment.songSubmitter} size="xs" />
+                      {comment.songSubmitter.name}
+                    </span>
+                  )}
+                </header>
+              ) : (
+                <header className="best-comment-song">
+                  <h4>Round thread</h4>
+                </header>
               )}
-            </div>
-            <span
-              className="best-comment-likes"
-              aria-label={`${comment.likers.length} likes`}
-              title={`Liked by ${comment.likers.map(player => player.name).join(', ')}`}
-            >
-              <span aria-hidden="true">♥</span> {comment.likers.length}
-            </span>
-            </Link>
-          </li>
-        ))}
+
+              {note && <p className="note appreciation-note best-comment-note">“{note}”</p>}
+
+              <div className="comments-list best-comment-thread">
+                {comment.thread.map(item => (
+                  <div key={item.id} className={`comment${item.isFeatured ? ' is-linked' : ''}`}>
+                    {item.author && <Avatar player={item.author} size="xs" />}
+                    <div>
+                      <strong>{item.author?.name || 'Someone'}</strong>
+                      {item.isOp && <span className="comment-op" title="Song submitter">OP</span>}
+                      {item.likers.length > 0 && (
+                        <span
+                          className="comment-like is-liked best-comment-like"
+                          aria-label={`${item.likers.length} like${item.likers.length === 1 ? '' : 's'}`}
+                          title={`Liked by ${item.likers.map(player => player.name).join(', ')}`}
+                        >
+                          <span aria-hidden="true">♥</span>
+                          <span>{item.likers.length}</span>
+                        </span>
+                      )}
+                      {item.body && <p>{item.body}</p>}
+                      {item.gif_url && (
+                        <img
+                          className="comment-gif"
+                          src={item.gif_preview_url || item.gif_url}
+                          alt={item.body ? `GIF attached to comment: ${item.body}` : 'GIF comment'}
+                          decoding="async"
+                          loading="lazy"
+                        />
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </li>
+          )
+        })}
       </ol>
     </div>
   )

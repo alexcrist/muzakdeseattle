@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useId, useMemo } from 'react'
 import { buildSpeed, formatPacificMoment, SPEED_WINDOW_DAYS } from '../../lib/retro.js'
 
 // Each track runs from its window opening to a quarter-window past the deadline.
@@ -20,24 +20,69 @@ function clock(share, type) {
   return `${WINDOWS[type].days[Math.floor(hours / 24)]} ${label}`
 }
 
+// Players this often past a deadline get a red callout instead of the plain late count.
+const SUPER_LATE = 5
+
+function LateClock() {
+  return (
+    <svg className="speed-late-clock" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+      <circle cx="8" cy="8.6" r="6" fill="none" strokeWidth="1.8" />
+      <path d="M8 5.6v3.2l2.1 1.3" fill="none" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M2.6 3.2l2-1.6M13.4 3.2l-2-1.6" fill="none" strokeWidth="1.8" strokeLinecap="round" />
+    </svg>
+  )
+}
+
+// A polished gold star, matching the Top songs gold, for a perfect on-time season.
+function GoldStar({ label }) {
+  const id = useId()
+  return (
+    <svg className="speed-star" viewBox="0 0 20 20" role={label ? 'img' : undefined} aria-label={label} aria-hidden={label ? undefined : true}>
+      {label && <title>{label}</title>}
+      <defs>
+        <linearGradient id={id} x2="70%" y2="100%">
+          <stop offset="0%" stopColor="#c98f12" />
+          <stop offset="20%" stopColor="#fff6c2" />
+          <stop offset="33%" stopColor="#e0a91c" />
+          <stop offset="50%" stopColor="#f7cf4a" />
+          <stop offset="60%" stopColor="#fffbe0" />
+          <stop offset="76%" stopColor="#a8730c" />
+          <stop offset="100%" stopColor="#e8b52a" />
+        </linearGradient>
+      </defs>
+      <path fill={`url(#${id})`} stroke="#7a5208" strokeWidth="1" strokeLinejoin="round" d="M10 1.8l2.5 5.2 5.7.8-4.1 4 1 5.7L10 14.8l-5.1 2.7 1-5.7-4.1-4 5.7-.8z" />
+    </svg>
+  )
+}
+
 function describe(event) {
   return `${event.player.name} (R${event.round.number} ${event.round.theme}, ${formatPacificMoment(new Date(event.time))})`
 }
 
+// A share-of-window percentile (capped like the medians), for the band of usual times.
+function quantile(values, q) {
+  if (values.length === 0) return null
+  const sorted = values.map(value => Math.min(TRACK_END, Math.max(0, value))).sort((x, y) => x - y)
+  const position = (sorted.length - 1) * q
+  const low = Math.floor(position)
+  const high = Math.ceil(position)
+  return sorted[low] + (sorted[high] - sorted[low]) * (position - low)
+}
+
+// Each player's spread on one window: the band covers the middle half of their rounds
+// (25th to 75th percentile) and the dot marks their usual time (the median).
 function Track({ row, type }) {
   const { list, median, label } = WINDOWS[type]
+  const shares = row[list].map(event => event.share)
   const usual = row[median]
+  if (usual === null) return <div className={`speed-track is-${type}`} aria-label={`${label}: none`} />
+  const from = quantile(shares, 0.25)
+  const to = quantile(shares, 0.75)
+  const summary = `${label}: usually ${clock(usual, type)}, most rounds between ${clock(from, type)} and ${clock(to, type)}`
   return (
-    <div className={`speed-track is-${type}`} aria-label={`${label}: usually ${clock(usual, type)}`}>
-      {row[list].map(event => (
-        <i
-          key={event.id}
-          className="speed-dot"
-          style={{ left: left(event.share) }}
-          title={`${label}, R${event.round.number} ${event.round.theme}: ${formatPacificMoment(new Date(event.time))}`}
-        />
-      ))}
-      {usual !== null && <i className="speed-median" style={{ left: left(usual) }} />}
+    <div className={`speed-track is-${type}`} title={summary} aria-label={summary}>
+      <i className="speed-band" style={{ left: left(from), width: `calc(${left(to)} - ${left(from)})` }} />
+      <i className="speed-median" style={{ left: left(usual) }} />
     </div>
   )
 }
@@ -64,33 +109,38 @@ export default function Speed({ data, settings }) {
 
   if (players.length === 0) return <p className="muted">No submissions or ballots yet.</p>
 
-  const earliest = players[0]
-  const latest = players[players.length - 1]
-  const mostLate = [...players].sort((a, b) => b.lateCount - a.lateCount)[0]
+  const notablyLate = players.filter(row => row.lateCount >= SUPER_LATE).sort((a, b) => b.lateCount - a.lateCount)
+  const neverLate = players.filter(row => row.neverLate)
 
   return (
     <div className="speed">
       <ul className="gender-takeaways">
-        <li>
-          The typical song was in by <strong>{clock(model.medianSubmit, 'submission')}</strong> and the typical ballot by{' '}
-          <strong>{clock(model.medianBallot, 'ballot')}</strong>. {Math.round(model.lastDayShare * 100)}% of everything
-          came in on the final day.
-        </li>
-        <li>
-          Most on top of it: <strong>{earliest.player.name}</strong>. Most last-minute:{' '}
-          <strong>{latest.player.name}</strong>.
-        </li>
-        {mostLate?.lateCount > 0 && (
+        {neverLate.length > 0 && (
           <li>
-            {model.lateCount} {model.lateCount === 1 ? 'song or ballot' : 'songs and ballots'} came in after the
-            deadline, {mostLate.lateCount} of them from <strong>{mostLate.player.name}</strong>.
+            <GoldStar /> Never late, never missed a song or a ballot:{' '}
+            {neverLate.map((row, index) => (
+              <span key={row.player.id}>
+                {index > 0 && (index === neverLate.length - 1 ? ' and ' : ', ')}
+                <strong className="speed-gold-name">{row.player.name}</strong>
+              </span>
+            ))}
+            .
           </li>
         )}
-        {model.earliestSubmission && model.earliestBallot && (
+        {notablyLate.length > 0 && (
           <li>
-            Quickest song: {describe(model.earliestSubmission)}. Quickest ballot: {describe(model.earliestBallot)}.
+            <LateClock /> Notably late, {SUPER_LATE} or more times:{' '}
+            {notablyLate.map((row, index) => (
+              <span key={row.player.id}>
+                {index > 0 && (index === notablyLate.length - 1 ? ' and ' : ', ')}
+                <strong className="speed-late-name">{row.player.name}</strong> ({row.lateCount})
+              </span>
+            ))}
+            .
           </li>
         )}
+        {model.earliestSubmission && <li>Earliest song in: {describe(model.earliestSubmission)}.</li>}
+        {model.earliestBallot && <li>Earliest ballot in: {describe(model.earliestBallot)}.</li>}
       </ul>
 
       <div className="speed-grid">
@@ -102,11 +152,16 @@ export default function Speed({ data, settings }) {
         {players.map(row => (
           <div key={row.player.id} className="speed-row">
             <span className="speed-who">
-              <span className="speed-name">{row.player.name}</span>
-              <span className="speed-usual muted">
-                Usually {clock(row.submitMedian, 'submission')} / {clock(row.ballotMedian, 'ballot')}
-              </span>
-              {row.lateCount > 0 && <span className="speed-usual is-late">{row.lateCount} late</span>}
+              <span className={`speed-name${row.neverLate ? ' is-gold' : ''}`}>{row.player.name}</span>
+              {row.neverLate && <GoldStar label="Never late, never missed a song or a ballot" />}
+              {row.lateCount >= SUPER_LATE ? (
+                <span className="speed-late-badge" title={`${row.pastDeadline} past the deadline, ${row.missed} missed`}>
+                  <LateClock />
+                  {row.lateCount} late
+                </span>
+              ) : row.lateCount > 0 && (
+                <span className="speed-usual is-late" title={`${row.pastDeadline} past the deadline, ${row.missed} missed`}>{row.lateCount} late</span>
+              )}
             </span>
             <Track row={row} type="submission" />
             <Track row={row} type="ballot" />

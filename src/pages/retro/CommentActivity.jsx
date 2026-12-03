@@ -6,12 +6,13 @@ const SORTS = [
   { key: 'likesGiven', label: 'Likes given' },
 ]
 
-function Cell({ value, max, tone }) {
+// One half of a back-to-back bar: the bar grows away from the names in the middle, and its
+// number sits at the bar's outer tip, so every value clearly belongs to its own bar.
+function Side({ value, max, tone, label, name }) {
+  const ratio = max ? value / max : 0
   return (
-    <span className="activity-cell">
-      <span className="activity-track">
-        <span className={`activity-fill is-${tone}`} style={{ width: `${max ? (value / max) * 100 : 0}%` }} />
-      </span>
+    <span className={`activity-side is-${tone}`} title={`${name}: ${value} ${label}`}>
+      <span className="activity-fill" style={{ width: `calc((100% - 2.6rem) * ${ratio})` }} />
       <span className="activity-value">{value}</span>
     </span>
   )
@@ -54,18 +55,34 @@ export default function CommentActivity({ data, settings }) {
 
       <div className="activity-grid">
         <div className="activity-row activity-head" aria-hidden="true">
+          <span className="activity-head-left">
+            <i className="activity-swatch is-comments" /> Comments left
+          </span>
           <span />
-          <span>Comments left</span>
-          <span>Likes given</span>
+          <span className="activity-head-right">
+            Likes given <i className="activity-swatch is-likes" />
+          </span>
         </div>
         {rows.map(row => (
           <div key={row.player.id} className="activity-row">
+            <Side value={row.comments} max={maxComments} tone="comments" label="comments left" name={row.player.name} />
             <span className="activity-name">{row.player.name}</span>
-            <Cell value={row.comments} max={maxComments} tone="comments" />
-            <Cell value={row.likesGiven} max={maxLikes} tone="likes" />
+            <Side value={row.likesGiven} max={maxLikes} tone="likes" label="likes given" name={row.player.name} />
           </div>
         ))}
       </div>
+
+      <table className="sr-only">
+        <caption>Comments left and likes given by each player</caption>
+        <thead>
+          <tr><th scope="col">Player</th><th scope="col">Comments left</th><th scope="col">Likes given</th></tr>
+        </thead>
+        <tbody>
+          {rows.map(row => (
+            <tr key={row.player.id}><th scope="row">{row.player.name}</th><td>{row.comments}</td><td>{row.likesGiven}</td></tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   )
 }

@@ -1,8 +1,6 @@
 import { useMemo, useState } from 'react'
 import { buildSideTogetherness } from '../../lib/retro.js'
 
-const LIST_LIMIT = 6
-
 export default function SideTogetherness({ data, settings }) {
   const model = useMemo(() => buildSideTogetherness(data, settings), [data, settings])
   const [hover, setHover] = useState(null)
@@ -12,41 +10,13 @@ export default function SideTogetherness({ data, settings }) {
     () => Math.max(1, ...pairs.map(pair => Math.abs(pair.together - mean))),
     [pairs, mean],
   )
-  const extremes = useMemo(() => {
-    if (pairs.length === 0) return null
-    const most = Math.max(...pairs.map(pair => pair.together))
-    const least = Math.min(...pairs.map(pair => pair.together))
-    return {
-      most,
-      least,
-    }
-  }, [pairs])
 
-  if (players.length < 2 || !extremes) return <p className="muted">No sides assigned yet.</p>
+  if (players.length < 2 || pairs.length === 0) return <p className="muted">No sides assigned yet.</p>
 
-  const distribution = Object.entries(
-    pairs.reduce((counts, pair) => ({ ...counts, [pair.together]: (counts[pair.together] || 0) + 1 }), {}),
-  ).sort((x, y) => Number(y[0]) - Number(x[0]))
-  const names = list => list.map(pair => `${pair.a.name} & ${pair.b.name}`).join(', ')
   const hoverCell = hover ? model.cell(hover.a.id, hover.b.id) : null
 
   return (
     <div className="vote-matrix side-together">
-      <ul className="gender-takeaways">
-        <li>
-          On average a pair shared a side <strong>{mean.toFixed(1)}</strong> of {model.roundCount} rounds.
-          {extremes.most - extremes.least <= 1
-            ? ` Every pair landed on ${extremes.least} or ${extremes.most}, as even as it can get, since ${mean.toFixed(1)} isn’t a whole number.`
-            : ` Pairs ranged from ${extremes.least} to ${extremes.most}.`}
-        </li>
-        {distribution.map(([count, number]) => (
-          <li key={count}>
-            {number} {number === 1 ? 'pair' : 'pairs'} shared a side {count} times
-            {number <= LIST_LIMIT ? `: ${names(pairs.filter(pair => pair.together === Number(count)))}` : ''}.
-          </li>
-        ))}
-      </ul>
-
       <div className="vote-matrix-toolbar">
         <div className="vote-matrix-legend" aria-hidden="true">
           <span>Fewer rounds together</span>

@@ -8,29 +8,13 @@ export default function Bandwagon({ data, settings }) {
 
   if (players.length === 0) return <p className="muted">Not enough ballots yet.</p>
 
-  const bandwagon = players[0]
-  const contrarian = players[players.length - 1]
-  // Scale the bars to the widest gap from 50%, so the spread is readable.
+  // Scale the bars to the widest gap from 50%, so the spread is readable. The longest bar
+  // stops 2.4rem short of the edge, leaving room for its percentage label.
   const reach = Math.max(0.1, ...players.map(row => Math.abs(row.score - 0.5)))
-  const offset = value => `${50 + ((value - 0.5) / reach) * 50}%`
+  const offset = value => `calc(50% + ${(value - 0.5) / reach} * (50% - 2.4rem))`
 
   return (
     <div className="bandwagon">
-      <ul className="gender-takeaways">
-        <li>
-          Most mainstream: <strong>{bandwagon.player.name}</strong>. Their points landed on songs the rest of the pool
-          rated {pct(bandwagon.score)} of the way to the top, and their top pick was the pool’s favourite{' '}
-          {bandwagon.topPickWins} of {bandwagon.topPickBallots} times.
-        </li>
-        <li>
-          Biggest maverick: <strong>{contrarian.player.name}</strong> at {pct(contrarian.score)}, with a top pick that
-          matched the pool’s favourite {contrarian.topPickWins} of {contrarian.topPickBallots} times.
-        </li>
-        <li>
-          The league as a whole scored {pct(league)}. Picking songs at random would land around 50%.
-        </li>
-      </ul>
-
       <div className="bandwagon-grid">
         <div className="bandwagon-row bandwagon-head" aria-hidden="true">
           <span />
@@ -38,7 +22,6 @@ export default function Bandwagon({ data, settings }) {
             <span>← Maverick</span>
             <span>Mainstream →</span>
           </span>
-          <span>Top pick won</span>
         </div>
         {players.map(row => {
           const isUp = row.score >= 0.5
@@ -63,9 +46,6 @@ export default function Bandwagon({ data, settings }) {
                 >
                   {pct(row.score)}
                 </span>
-              </span>
-              <span className="bandwagon-wins muted">
-                {row.topPickWins}/{row.topPickBallots}
               </span>
             </div>
           )

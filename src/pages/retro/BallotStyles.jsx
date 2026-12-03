@@ -1,8 +1,6 @@
 import { useMemo } from 'react'
 import { BALLOT_STYLES, buildBallotStyles } from '../../lib/retro.js'
 
-const pct = (part, whole) => (whole ? Math.round((part / whole) * 100) : 0)
-
 function StyleBar({ row, label }) {
   return (
     <div
@@ -30,8 +28,6 @@ export default function BallotStyles({ data, settings }) {
 
   if (league.total === 0) return <p className="muted">No complete ballots yet.</p>
 
-  const mostAllIn = [...players].sort((a, b) => b.allIn - a.allIn)[0]
-  const mostEven = [...players].sort((a, b) => b.spread / b.total - a.spread / a.total)[0]
   const evenExample = Array.from({ length: budget }, () => 1).join('/')
 
   return (
@@ -56,27 +52,6 @@ export default function BallotStyles({ data, settings }) {
         <StyleBar row={league} label="Whole league" />
       </div>
 
-      <ul className="gender-takeaways">
-        <li>
-          {pct(league.spread, league.total)}% of complete ballots spread the points evenly,{' '}
-          {pct(league.split, league.total)}% split them, and only {league.allIn} ({pct(league.allIn, league.total)}%)
-          went all in on one song.
-        </li>
-        {mostEven && (
-          <li>
-            Most even-handed: <strong>{mostEven.player.name}</strong>, who spread {mostEven.spread} of{' '}
-            {mostEven.total} ballots.
-          </li>
-        )}
-        {mostAllIn?.allIn > 0 && (
-          <li>
-            Boldest: {players.filter(row => row.allIn === mostAllIn.allIn).map(row => row.player.name).join(', ')} went
-            all in {mostAllIn.allIn} {mostAllIn.allIn === 1 ? 'time' : 'times'}
-            {players.filter(row => row.allIn === mostAllIn.allIn).length > 1 ? ' each' : ''}.
-          </li>
-        )}
-      </ul>
-
       <ol className="ballot-players">
         {players.map(row => (
           <li key={row.player.id} className="ballot-player">
@@ -92,13 +67,15 @@ export default function BallotStyles({ data, settings }) {
           <h3>Every all-in ballot</h3>
           <ol className="song-rows">
             {allInBallots.map(ballot => (
-              <li key={`${ballot.round.id}:${ballot.voter.id}`} className="song-row">
-                <span className="song-row-main">
-                  <strong>{ballot.voter.name}</strong>
-                  <span className="muted"> → </span>
-                  {ballot.song.title}
+              <li key={`${ballot.round.id}:${ballot.voter.id}`} className="song-row all-in-row">
+                <span className="all-in-voter">
+                  <span className="ballot-voter" title="Voter">{ballot.voter.name}</span>
+                  <span className="muted">put all {budget} on</span>
                 </span>
-                <span className="song-row-who">{ballot.recipients.map(player => player.name).join(' & ')}</span>
+                <span className="song-row-main">
+                  <strong>“{ballot.song.title}”</strong>
+                  <span className="all-in-submitter"> by {ballot.recipients.map(player => player.name).join(' & ')}</span>
+                </span>
                 <span className="song-row-round muted">R{ballot.round.number} · {ballot.round.theme_name}</span>
               </li>
             ))}

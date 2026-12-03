@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import { buildGooseEggs } from '../../lib/retro.js'
+import SeasonPlaylists, { GOOSE_EGG_PLAYLISTS } from './SeasonPlaylists.jsx'
 
 export default function GooseEggs({ data, settings }) {
   const result = useMemo(() => buildGooseEggs(data, settings), [data, settings])
@@ -51,6 +52,8 @@ export default function GooseEggs({ data, settings }) {
           </li>
         ))}
       </ol>
+
+      <SeasonPlaylists playlists={GOOSE_EGG_PLAYLISTS} />
     </div>
   )
 }

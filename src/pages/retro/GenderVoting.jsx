@@ -1,134 +1,111 @@
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { buildGenderVoting } from '../../lib/retro.js'
 
-const LABELS = { boys: 'Boys', girls: 'Girls' }
 const pct = value => `${Math.round(value * 100)}%`
-const pts = value => `${value > 0 ? '+' : value < 0 ? '−' : '±'}${Math.abs(Math.round(value * 100))} pts`
-
-// Below this the gap is a rounding error over a season of ballots.
-const NEUTRAL_BAND = 0.02
 
 function leanLabel(lean) {
   const size = Math.abs(Math.round(lean * 100))
-  if (size === 0) return 'even'
-  return `${size} pts ${lean > 0 ? 'girls' : 'boys'}`
+  if (size === 0) return 'As expected'
+  return `${size}% more to ${lean > 0 ? 'girls' : 'boys'} than expected`
 }
 
-function leanSentence(gender, group) {
-  const diff = group.boysShare - group.expectedBoysShare
-  if (Math.abs(diff) < NEUTRAL_BAND) return `${LABELS[gender]} voted almost exactly as if gender didn’t matter.`
-  const toward = diff > 0 ? 'boys' : 'girls'
-  const extra = Math.abs(group.toBoys - group.expectedToBoys)
-  return `${LABELS[gender]} leaned toward ${toward}: ${pct(diff > 0 ? group.boysShare : 1 - group.boysShare)} of their points vs ${pct(diff > 0 ? group.expectedBoysShare : 1 - group.expectedBoysShare)} expected, about ${Math.round(extra)} extra points over the season.`
-}
-
-function SplitBar({ gender, group, voterCount }) {
-  const diff = group.boysShare - group.expectedBoysShare
+// One diverging row: the centre line is what this voter (or group) would have given
+// girls' songs if gender didn't matter, so the stem is how far they strayed from it.
+function LeanRow({ name, gender, row, position, isGroup = false }) {
+  const zero = position(0)
+  const end = position(row.lean)
+  const expected = 1 - row.expectedBoysShare
+  const rounded = Math.round(row.lean * 100)
+  const direction = rounded > 0 ? 'right' : rounded < 0 ? 'left' : null
   return (
-    <div className="gender-split-row">
-      <div className="gender-split-label">
-        <strong>{LABELS[gender]}’ ballots</strong>
-        <span className="muted">{voterCount} voters · {group.points} pts</span>
+    <li className={`gender-lean-row ${isGroup ? 'is-group' : ''}`}>
+      <span className="gender-lean-name">
+        <i className={`gender-swatch is-${gender}`} aria-hidden="true" />
+        {name}
+      </span>
+      <span
+        className="gender-lean-plot"
+        role="img"
+        aria-label={`${name}: ${pct(1 - row.boysShare)} of points to girls’ songs, ${pct(expected)} expected if gender didn’t matter.`}
+      >
+        <span className="gender-lean-zero" />
+        {/* The stem ends at the arrowhead's centre, well inside it, so it never pokes past the tip. */}
+        {direction && (
+          <span className={`gender-lean-stem is-${gender}`} style={{ left: `${Math.min(zero, end)}%`, width: `${Math.abs(end - zero)}%` }} />
+        )}
+        {/* An arrowhead shows which way they leaned; anyone who rounds to "As expected" keeps a dot. */}
+        <span
+          className={`gender-lean-dot is-${gender} ${direction ? `is-arrow-${direction}` : ''}`}
+          style={{ left: `${end}%` }}
+        />
+      </span>
+      <span className="gender-lean-value">
+        <strong>{leanLabel(row.lean)}</strong>
+        <span className="muted">
+          {pct(1 - row.boysShare)} to girls, {pct(expected)} expected
+        </span>
+      </span>
+    </li>
+  )
+}
+
+function LeanAxis() {
+  return (
+    <div className="gender-lean-axis" aria-hidden="true">
+      <span />
+      <div className="gender-lean-axis-labels">
+        <span>← More to boys</span>
+        <span className="gender-lean-axis-mid">As expected</span>
+        <span>More to girls →</span>
       </div>
-      <div className="gender-split-track">
-        <div className="gender-expected-row" aria-hidden="true">
-          <span className="gender-expected-label" style={{ left: `${group.expectedBoysShare * 100}%` }}>
-            gender-blind {pct(group.expectedBoysShare)}
-          </span>
-        </div>
-        <div
-          className="gender-split-bar"
-          role="img"
-          aria-label={`${LABELS[gender]} gave ${pct(group.boysShare)} of points to boys and ${pct(1 - group.boysShare)} to girls. Gender-blind expectation: ${pct(group.expectedBoysShare)} to boys.`}
-        >
-          <span className="gender-seg is-boys" style={{ flexBasis: `${group.boysShare * 100}%` }} />
-          <span className="gender-seg is-girls" style={{ flexBasis: `${(1 - group.boysShare) * 100}%` }} />
-          <span className="gender-expected-mark" style={{ left: `${group.expectedBoysShare * 100}%` }} />
-        </div>
-        <div className="gender-split-values">
-          <span>{pct(group.boysShare)} to boys</span>
-          <span>{pct(1 - group.boysShare)} to girls</span>
-        </div>
-      </div>
-      <div className={`gender-split-verdict ${Math.abs(diff) < NEUTRAL_BAND ? 'is-neutral' : ''}`}>
-        {Math.abs(diff) < NEUTRAL_BAND ? 'On expectation' : `${pts(Math.abs(diff))} to ${diff > 0 ? 'boys' : 'girls'}`}
-      </div>
+      <span />
     </div>
   )
 }
 
 export default function GenderVoting({ data, settings }) {
   const result = useMemo(() => buildGenderVoting(data, settings), [data, settings])
-  const [hoverId, setHoverId] = useState(null)
   const { groups, players, counts } = result
 
   if (players.length === 0) return <p className="muted">No votes yet.</p>
 
-  const extent = Math.max(0.1, Math.ceil(Math.max(...players.map(row => Math.abs(row.lean))) * 20) / 20)
+  // Group rows carry a lean too, so they share the players' scale and read side by side.
+  const groupRows = ['boys', 'girls'].map(gender => {
+    const group = groups[gender]
+    return { gender, row: { ...group, lean: group.expectedBoysShare - group.boysShare } }
+  })
+  const leans = [...players, ...groupRows.map(({ row }) => row)].map(row => Math.abs(row.lean))
+  const extent = Math.max(0.1, Math.ceil(Math.max(...leans) * 20) / 20)
   const position = value => 50 + (value / extent) * 50
 
   return (
     <div className="gender-voting">
-      <div className="gender-legend" aria-hidden="true">
-        <span><i className="gender-swatch is-boys" />Boys’ songs</span>
-        <span><i className="gender-swatch is-girls" />Girls’ songs</span>
-        <span><i className="gender-swatch is-expected" />If nobody cared about gender</span>
-      </div>
-
-      <div className="gender-split">
-        <SplitBar gender="boys" group={groups.boys} voterCount={counts.boys} />
-        <SplitBar gender="girls" group={groups.girls} voterCount={counts.girls} />
-      </div>
-
-      <ul className="gender-takeaways">
-        <li>{leanSentence('boys', groups.boys)}</li>
-        <li>{leanSentence('girls', groups.girls)}</li>
-      </ul>
 
       <div className="gender-lean">
-        <div className="gender-lean-heading">
-          <h3>Who leans toward boys, and who toward girls?</h3>
-          <p className="muted">
-            How far each player’s points tilted toward boys’ or girls’ songs, compared with what their pools would predict.
-          </p>
-        </div>
-        <div className="gender-lean-axis" aria-hidden="true">
-          <span />
-          <div className="gender-lean-axis-labels">
-            <span>← toward boys</span>
-            <span>toward girls →</span>
-          </div>
-          <span />
-        </div>
+        <LeanAxis />
         <ol className="gender-lean-list">
-          {players.map(row => {
-            const left = Math.min(position(0), position(row.lean))
-            const width = Math.abs(position(row.lean) - position(0))
-            return (
-              <li
-                key={row.player.id}
-                className={`gender-lean-row ${hoverId === row.player.id ? 'is-hover' : ''}`}
-                onMouseEnter={() => setHoverId(row.player.id)}
-                onMouseLeave={() => setHoverId(null)}
-              >
-                <span className="gender-lean-name">
-                  <i className={`gender-swatch is-${row.gender}`} aria-hidden="true" />
-                  {row.player.name}
-                </span>
-                <span className="gender-lean-plot" aria-hidden="true">
-                  <span className="gender-lean-zero" />
-                  <span className={`gender-lean-stem is-${row.gender}`} style={{ left: `${left}%`, width: `${width}%` }} />
-                  <span className={`gender-lean-dot is-${row.gender}`} style={{ left: `${position(row.lean)}%` }} />
-                </span>
-                <span className="gender-lean-value">
-                  <strong>{leanLabel(row.lean)}</strong>
-                  <span className="muted">
-                    {pct(1 - row.boysShare)} to girls vs {pct(1 - row.expectedBoysShare)} · {row.points} pts
-                  </span>
-                </span>
-              </li>
-            )
-          })}
+          {groupRows.map(({ gender, row }) => (
+            <LeanRow
+              key={gender}
+              name={`All ${gender} (${counts[gender]})`}
+              gender={gender}
+              row={row}
+              position={position}
+              isGroup
+            />
+          ))}
+        </ol>
+      </div>
+
+      <div className="gender-lean is-players">
+        <div className="gender-lean-heading">
+          <h3>Each player</h3>
+        </div>
+        <LeanAxis />
+        <ol className="gender-lean-list">
+          {players.map(row => (
+            <LeanRow key={row.player.id} name={row.player.name} gender={row.gender} row={row} position={position} />
+          ))}
         </ol>
       </div>
     </div>
