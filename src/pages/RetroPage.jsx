@@ -19,7 +19,6 @@ import SeasonPlaylists from './retro/SeasonPlaylists.jsx'
 import SideTogetherness from './retro/SideTogetherness.jsx'
 import SeasonTotals from './retro/SeasonTotals.jsx'
 import Speed from './retro/Speed.jsx'
-import Superlatives from './retro/Superlatives.jsx'
 import TasteMatch from './retro/TasteMatch.jsx'
 import VoteMatrix from './retro/VoteMatrix.jsx'
 import { UnrequitedLove, WinTrading } from './retro/VoteRelationships.jsx'
@@ -155,13 +154,7 @@ export default function RetroPage() {
         </RetroCard>
       </RetroGroup>
 
-      <RetroGroup eyebrow="Part 7" title="Superlatives">
-        <RetroCard title="Superlatives" blurb="One award for everyone.">
-          <Superlatives data={data} />
-        </RetroCard>
-      </RetroGroup>
-
-      <RetroGroup eyebrow="Part 8" title="The raw data">
+      <RetroGroup eyebrow="Part 7" title="The raw data">
         <RetroCard title="Every point, player to player" blurb="Every point every player handed out, across the whole season.">
           <VoteMatrix data={data} settings={settings} />
         </RetroCard>
